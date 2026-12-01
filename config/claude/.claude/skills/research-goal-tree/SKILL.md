@@ -1,6 +1,6 @@
 ---
 name: research-goal-tree
-description: Use when running research that splits into sub-questions, methods and agents — at the start of a research issue, before choosing or launching a method, when a result comes back, when many methods have failed for similar reasons, and before writing any report. Also when the owner says the work is 行き当たりばったり / 論理的に説明できていない / なぜその方法を選んだの / 不備がないか確認して / 目的に対して説明がつくか, or asks who checks the logic across levels.
+description: Use when running research that splits into sub-questions, methods and agents — at the start of a research issue, before choosing or launching a method, when a result comes back, when many methods have failed for similar reasons, and before writing any report. Also when the owner says the work is 行き当たりばったり / 論理的に説明できていない / なぜその方法を選んだの / 不備がないか確認して / 目的に対して説明がつくか, or asks who checks the logic across levels. Also when an evaluative judgment (X fits Y, A has priority) carries many other decisions and must be broken down into facts, interpretations and counter-evidence — expert-coverage gate 4 hands such judgments here.
 ---
 
 # research-goal-tree — 目的の木と、木だけを読む審査役
@@ -24,6 +24,23 @@ description: Use when running research that splits into sub-questions, methods a
 
 根には、**打ち切りの条件と報告の形式**(期限、未達のときに何を報告するか)も書く。末尾に「審査の記録」の表(番号・節点・重さ・指摘・対応)を置く。
 
+### 判断の節点
+
+「X は Y に向いている」「A を優先する」のような評価の判断は、目的と方法の節点に置けない。判断は、理由と証拠に分解する。上の節点の代わりに次の欄を書く。expert-coverage の関門 4 で選んだ判断もこの形で書く。
+
+| 欄 | 書くこと |
+|---|---|
+| 主張 | 判断を 1 文で。何が・何に対して・どうであるか |
+| 前提にしているもの | この判断を覆すと変わる、ほかの判断・成果物 |
+| 観察した事実 | 出典が実際に述べていること。出典の言葉を引用する |
+| 解釈 | 事実から主張へどう進むか。段が複数あれば、段ごとに子の判断の節点にする |
+| ほかの解釈 | 同じ事実を説明する別の読みを 1 つ以上 |
+| 反証の探索 | ほかの解釈が正しいなら観察されるはずのもの。実際に探した場所と、見つかったもの |
+| 具体の一人 | 判断が当てはまるはずの人・場面を 1 つ。その人がなぜそれを好むか、製品のどこがそれに応えるか |
+| 確かさ | 確かめた/仮定として残す/崩れた。仮定なら、何が観察されたら崩れるか |
+
+止めるのは、観察した事実か、仮定と明記したものに到達したときである。
+
 ## 手順
 
 1. **書く。** 既存の作業から書き起こすときは、記憶や要約からではなく、出典を開いて書く。根の目的が「すべての〜」なら、その集合を列挙する節点を置く。
@@ -37,7 +54,7 @@ description: Use when running research that splits into sub-questions, methods a
 
 ## 審査役への依頼文(そのまま渡す)
 
-> あなたは研究の「論理の審査役」で、研究に参加していない。次のファイルだけを読み、論理の不備を探す:`<木のパス>`。確かめるのは 3 点だけ。① 子をすべて達成すれば親を満たせるか(漏れ・親に寄与しない節点)。② 各節点の欄が埋まっているか、事後に補った達成の条件が結果に合わせて甘くなっていないか。③ 結果から親への帰結が飛躍していないか(言えないことを言う・言えることを落とす)。疑わしい主張は、木が挙げる出典を読んで確かめてよい。ファイルは書き換えない。報告は日本語で、不備の一覧(節点/致命・重要・軽微/何が不備か/どう直すか)、最も重大な 1 件とその理由、不備がないと判断した観点を書く。無理に指摘を作らない。
+> あなたは研究の「論理の審査役」で、研究に参加していない。次のファイルだけを読み、論理の不備を探す:`<木のパス>`。確かめるのは 4 点だけ。① 子をすべて達成すれば親を満たせるか(漏れ・親に寄与しない節点)。② 各節点の欄が埋まっているか、事後に補った達成の条件が結果に合わせて甘くなっていないか。③ 結果から親への帰結が飛躍していないか(言えないことを言う・言えることを落とす)。④ 判断の節点では、観察した事実から主張までの解釈に飛躍がないか。同じ事実を説明するほかの解釈を自分でも 1 つ立て、木がそれを退けているかを見る。疑わしい主張は、木が挙げる出典を読んで確かめてよい。ファイルは書き換えない。報告は日本語で、不備の一覧(節点/致命・重要・軽微/何が不備か/どう直すか)、最も重大な 1 件とその理由、不備がないと判断した観点を書く。無理に指摘を作らない。
 
 ## よくある不備(数理研究の審査で実際に出たもの)
 
@@ -49,6 +66,7 @@ description: Use when running research that splits into sub-questions, methods a
 | 接続(存在)と分断(全称)など、確かさの水準が違うことを明記していない | 片方だけに区間演算・証明を求めている |
 | 同じ理由で止まる方法を重ねる | 方法の表の「事前の検討」の欄が空 |
 | 止め方がなく、時間切れで止まる | 根に期限と未達時の報告の形がない |
+| 名前の一致を、好む理由の一致として扱う(記事の読者の研究で出た) | 判断の節点の「ほかの解釈」が空、または「具体の一人」が製品のどこに応えるかを書いていない |
 
 ## 他のスキルとの境界
 
