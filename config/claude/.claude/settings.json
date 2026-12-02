@@ -51,7 +51,7 @@
   },
   "statusLine": {
     "type": "command",
-    "command": "/home/iwase/.claude/skills/proactive-work/bin/usage-snapshot.sh"
+    "command": "/home/iwase/.claude/statusline/usage-snapshot.sh"
   },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
