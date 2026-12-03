@@ -42,7 +42,7 @@ reaped=0
 for pid in $(pgrep -f -- '--sdk-url https://api.anthropic.com/v1/code/sessions/' || true); do
   env_file="/proc/$pid/environ"
   [ -r "$env_file" ] || continue
-  tr '\0' '\n' < "$env_file" 2>/dev/null | grep -qx 'CLAUDE_CODE_ENVIRONMENT_KIND=bridge' || continue
+  grep -qx 'CLAUDE_CODE_ENVIRONMENT_KIND=bridge' < <(tr '\0' '\n' < "$env_file" 2>/dev/null) || continue
   total=$((total + 1))
 
   # pgrep のあとに終了した子もあるので、取れなかった値は空のまま進める
