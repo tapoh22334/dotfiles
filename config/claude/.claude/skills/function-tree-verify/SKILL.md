@@ -19,6 +19,16 @@ properties hold everywhere. Checking the work against its spec is not enough:
 a spec that lists elements ("a link to Projects") lets an element in without
 ever asking what it is for.
 
+Checking each element against its parent is not enough either. An element can
+belong to a real function and still be wrong for the whole: the function is
+already served elsewhere, the person standing where the element sits does not
+need it, or the parent function itself has no reason to be in this work. Every
+check looks in three directions:
+
+- **Up:** does the parent function have a reason, traced to the root?
+- **Across:** what else in the whole work realizes the same function?
+- **Along the path:** who stands at this point, and what do they need here?
+
 ## The procedure
 
 ### 1. Build the tree top-down from the intent, not from the spec
@@ -31,6 +41,18 @@ tree is not shaped by what happens to exist.
 
 If the purpose is not written anywhere, derive it from the strongest evidence
 available (the brief, decisions, the owner's words) and mark it as assumed.
+
+### 1b. Verify the tree against the root
+
+Before mapping any element, check every node of the tree. For each node, write
+which root interaction requires it and what that person lacks if this work
+does not do it. A node lifted from a plan, a use-case table or a research note
+without that answer is UNREASONED at the tree level, and every element under
+it is in question.
+
+Ask also whether **this work** is the place for the function. A visitor who
+arrived from a channel already has that channel; "send them back to it" is
+not something the work owes them.
 
 ### 2. Inventory every element bottom-up
 
@@ -45,21 +67,32 @@ coverage proof.
 Produce the ledger, one row per element. This table is the deliverable; the
 findings come from it.
 
-| id | element (where) | function it realizes | parent function | reason it is this way | verdict |
-|---|---|---|---|---|---|
+| id | element (where) | who is here, needing what | function it realizes | parent function | if removed, who loses what | what else realizes it | verdict |
+|---|---|---|---|---|---|---|---|
 
+- `who is here, needing what`: the person (or system) at this point of the
+  path and what they need at this moment. Name the point: the first screen of
+  the top page, the end of a project page, an error message.
 - `function it realizes`: one function. If you need two, the element mixes
   functions — record MIXED.
-- `reason`: why this element, in this form, at this place. "The spec says so"
-  is not a reason; trace the spec line to the function it serves.
+- `if removed, who loses what`: the concrete loss for the person in the
+  second column. This is the reason column. "The spec says so" or a sentence
+  copied from the plan is not an answer. If you cannot name a loss, the
+  element is ORPHAN even when its parent function is real.
+- `what else realizes it`: every other element in the whole work that serves
+  the same function, wherever it is. If one of them already serves the person
+  in the second column, the loss is not real: record DUPLICATE. "Already
+  serves" means the person can use it from where they stand. A header that
+  has scrolled out of sight at the end of a long page does not serve the
+  reader there.
 - `verdict`: OK or one of the finding codes below.
 
 ### 4. Run the checks
 
 | Code | Check | How to find it |
 |---|---|---|
-| ORPHAN | Element traces to no function in the tree | Ledger row with an empty or invented parent |
-| DUPLICATE | Two elements realize the same function at the same place in the user's path | Group ledger rows by function; more than one row per function in one context |
+| ORPHAN | Element traces to no function, or removing it costs the person at its point nothing | Ledger row with an empty or invented parent, or an empty "if removed" |
+| DUPLICATE | Two elements realize the same function for the same need | Group ledger rows by function. Different positions are distinct only when the person at each position has a different need that the other element cannot reach |
 | MIXED | One element realizes unrelated functions | Ledger row that needs two functions |
 | UNREALIZED | A function in the tree has no element | Tree node with no ledger row |
 | UNREASONED | An element or choice (default, order, size, color, wording) has no reason | Empty or circular `reason` |
@@ -131,6 +164,10 @@ When asked to fix as well as verify:
 | Mistake | What happens |
 |---|---|
 | Building the tree from the spec or the element list | Every element the spec named looks justified, and orphans pass |
+| Accepting a tree node because the plan lists it | The node is never questioned, so everything under it passes with a borrowed reason |
+| Copying the plan's reason into the ledger | The reason column is full and proves nothing. Write the loss for the person at that point |
+| Checking each element only against its parent | A line that belongs to a real function but repeats the footer, or serves a visitor who is not at that point, passes |
+| Calling two elements distinct because they sit in different places | Position alone is not a need. Ask whether the person at each place needs it and has no other route |
 | Listing only problems | No proof that the rest was checked. The ledger is the proof |
 | Checking elements one by one | Contradictions between siblings (COMBINED) and repeated functions (DUPLICATE) are invisible |
 | Proposing additions without a parent function | The work grows with things nobody can explain later |
