@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Make sure nuc11's USB shared storage is readable; remount it if it is not.
+#   ensure-mount [mountpoint...]   # no argument: every shared mount
+#
+# `mountpoint` is not a check: after a USB disconnect the mount still points at the
+# dead device, so `mountpoint` succeeds and reads fail with I/O errors (R5, 2026-11-30).
+# fstab mounts by UUID, so a plain remount picks up the new device name.
+# Exit 0 when every target is readable at the end, 1 otherwise.
+set -uo pipefail
+
+ALL=(/mnt/ugreen/R5-WorkSpace /mnt/ugreen/R5-DataRaw /mnt/ugreen/R5-MediaVault
+     /mnt/nuc11-shared /mnt/nuc11-shared2)
+[ $# -gt 0 ] && targets=("$@") || targets=("${ALL[@]}")
+
+readable() { timeout 10 ls "$1" >/dev/null 2>&1; }
+
+rc=0
+for m in "${targets[@]}"; do
+  if readable "$m"; then echo "ok        $m"; continue; fi
+  echo "unreadable $m — remounting"
+  # sudoers allows `umount -l` only for the R5 mounts; nuc11-shared* get a plain umount.
+  case "$m" in
+    /mnt/ugreen/*) sudo -n umount -l "$m" 2>/dev/null ;;
+    *)             sudo -n umount "$m" 2>/dev/null ;;
+  esac
+  sudo -n mount "$m"
+  if readable "$m"; then
+    echo "remounted $m"
+    # Kitsu keeps its previews on R5-WorkSpace and would keep reading the old device.
+    if [ "$m" = /mnt/ugreen/R5-WorkSpace ]; then
+      (cd "$HOME/kitsu" && docker compose restart kitsu) || { echo "kitsu restart failed"; rc=1; }
+    fi
+  else
+    echo "FAILED    $m (still unreadable; is the disk connected?)"; rc=1
+  fi
+done
+exit $rc
