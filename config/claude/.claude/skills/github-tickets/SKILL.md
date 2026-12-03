@@ -133,7 +133,8 @@ Priority lives on the deliverable tier — Story and Task. Set it on a Subtask a
 When something only the user can resolve comes up (`~/.claude/CLAUDE.md` lists
 the kinds), file it as a one-node manifest with `labels: [needs-human]` and
 `assignees: [<the user>]`. The body says what is missing, what the user should
-do, and what you will resume once they have. Quote a title that contains
+do, and what you will resume once they have. If the repo has no `needs-human`
+label yet, create it first with `scripts/labels.sh owner/repo`. Quote a title that contains
 ` #` (`"... PR #8 ..."`): unquoted, YAML reads the rest as a comment.
 
 Then decide whether to announce it with `notify-human <issue URL> [note]`.

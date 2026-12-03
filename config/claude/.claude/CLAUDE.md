@@ -14,7 +14,7 @@
   `gh issue edit`・`gh pr edit`、github-tickets の manifest を `apply.sh` に渡すとき)
 - 日本語の文書を新しく書いた、または大幅に修正したあとでコミットする
 - アーティファクトを公開・更新する(自分が書いた、または変えた日本語の文章を含むとき)。
-  ページの文言と、ページが読み込むデータの文章(試写室の作品の題名・ねらいなど)の両方が対象である。
+  ページの文言と、ページが読み込むデータの文章の両方が対象である。
 
 会話の返答とコミットメッセージには適用しない。
 
@@ -39,15 +39,8 @@ github-tickets スキルに従う。Backlog.md(`backlog/` ディレクトリ)は
 会話中に質問すれば解決する確認はこの対象にしない。利用者が不在でも事項が
 失われないようにするのが目的である。
 
-1. github-tickets スキルで issue を作る。manifest に
-   `labels: [needs-human]` と `assignees: [tapoh22334]` を入れる。本文には、
-   何が足りないか・利用者に何をしてほしいか・それが済んだら AI が何を再開するかを書く。
-   repo にラベルがなければ、先に github-tickets の `scripts/labels.sh owner/repo` で作成する。
-2. 通知が必要かを判定する。必要なのは、すぐに対応してもらわなければ次の作業に進めない
-   事項と、緊急かつ重要な事項だけである。判定の基準は github-tickets スキルの
-   「Handing an item to the user (needs-human)」節にある。必要なときは `notify-human <issue の URL> [補足]` で
-   Slack に通知する。不要なときは通知せず、返答で issue を示す。
-3. 通知に失敗したら、その旨を返答で報告する。成功として報告しない。
+issue の作り方と、Slack で通知するかの判定は、github-tickets スキルの
+「Handing an item to the user (needs-human)」節に従う。担当者は tapoh22334 にする。
 
 待っている間は、その事項に依存しない作業を続ける。利用者が対応したら
 `needs-human` ラベルを外す。
