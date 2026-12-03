@@ -14,6 +14,12 @@
 # D). Each run sweeps all transcripts, so a session missed by a power loss or
 # kill -9 is picked up the next time any session ends.
 #
+# A sweep runs at the lowest CPU and I/O priority and compresses at zstd's
+# default level on one thread: a 1.6G session at -19 -T0 took over 8 minutes on
+# all cores, and sessions end often (#110). At most one sweep waits behind the
+# running one; later ones exit, since the waiting sweep scans after it starts
+# and so picks up their changes too.
+#
 # Read an archive:  zstd -dc <id>.tar.zst | tar -xO <id>.jsonl | less
 set -euo pipefail
 
@@ -28,8 +34,13 @@ if [[ "${1:-}" != "--sweep" ]]; then
 fi
 
 mkdir -p "$DST"
+renice -n 19 -p $$ >/dev/null 2>&1 || true
+ionice -c 3 -p $$ >/dev/null 2>&1 || true
+exec 8>"$DST/.pending"
+flock -n 8 || exit 0   # a sweep is already waiting; it will see our changes
 exec 9>"$DST/.lock"
-flock 9   # one sweep at a time; a waiting sweep still sees the newest files
+flock 9                # one sweep at a time
+flock -u 8             # running now: let the next session end queue one sweep
 
 shopt -s nullglob
 for jsonl in "$SRC"/*/*.jsonl; do
@@ -59,7 +70,7 @@ for jsonl in "$SRC"/*/*.jsonl; do
   # snapshot is still valid (the next sweep refreshes it).
   set +e
   tar --warning=no-file-changed -C "$proj_dir" -cf - "${members[@]}" \
-    | zstd -q -19 -T0 -o "$tmp"
+    | zstd -q -3 -T1 -o "$tmp"
   st=("${PIPESTATUS[@]}")
   set -e
   if (( st[0] <= 1 && st[1] == 0 )); then
