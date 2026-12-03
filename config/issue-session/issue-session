@@ -13,6 +13,7 @@
 #   auto-running  セッションが作業中。セッションが終わるときに auto-run とともに外す
 #
 # 状態は $STATE_DIR/<owner>__<repo>__<番号>/ に置く(env に起動の記録、prompt.md にプロンプト)。
+# 状態のディレクトリがあることは「この Issue のセッションを起動した」ことを表す。起動に失敗したら消す。
 # セッションは tower open で起動し、権限の確認で止まらないよう --permission-mode auto で動かす。
 set -euo pipefail
 
@@ -22,6 +23,7 @@ STATE_DIR="${ISSUE_SESSION_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/issu
 WORK_ROOT="${ISSUE_SESSION_WORK_ROOT:-$HOME/working}"
 TOWER="${CLAUDE_TOWER_DIR:-$HOME/.tmux/plugins/claude-tower/tmux-plugin}/scripts/tower.sh"
 PROGRAM="${ISSUE_SESSION_PROGRAM:-claude --permission-mode auto}"
+SELF="$(readlink -f "$0")"
 L_REQ=auto-run
 L_RUN=auto-running
 
@@ -39,49 +41,60 @@ parse_ref() {
 
 state_path() { printf '%s/%s__%s\n' "$STATE_DIR" "${1//\//__}" "$2"; }
 
-ensure_label() {
-  local repo="$1" name="$2" color="$3" desc="$4"
-  gh label list -R "$repo" --search "$name" --json name -q '.[].name' | grep -qx "$name" ||
-    gh label create "$name" -R "$repo" --color "$color" --description "$desc" >/dev/null
+issue_labels() { gh issue view "$2" -R "$1" --json labels -q '.labels[].name'; }
+
+has_label() { # <labels> <name>  (出力を変数に受けてから調べる。pipefail と grep -q の SIGPIPE を避ける)
+  grep -qx -- "$2" <<<"$1"
 }
 
-# 稼働中 = 状態が残っていて、Issue に auto-running が付いている
+ensure_label() {
+  local repo="$1" name="$2" color="$3" desc="$4" names
+  names=$(gh label list -R "$repo" --search "$name" --json name -q '.[].name')
+  has_label "$names" "$name" || gh label create "$name" -R "$repo" --color "$color" --description "$desc" >/dev/null
+}
+
+# tower のセッションが生きているか(Claude が終了した dead・休眠の dormant・一覧に無いものは生きていない)
+tower_alive() {
+  local sid="$1" st
+  st=$("$TOWER" list --long 2>/dev/null | awk -F'\t' -v id="$sid" '$1 == id { print $2 }')
+  [ -n "$st" ] && [ "$st" != dead ] && [ "$st" != dormant ]
+}
+
+# 稼働中 = 状態が残っていて、Issue に auto-running が付いている。gh が失敗したら数えられないので失敗を返す
 running_count() {
-  local n=0 d repo num
+  local n=0 d labels REPO NUM
   for d in "$STATE_DIR"/*/; do
     [ -f "$d/env" ] || continue
-    repo=$(sed -n 's/^REPO=//p' "$d/env"); num=$(sed -n 's/^NUM=//p' "$d/env")
-    if gh issue view "$num" -R "$repo" --json labels -q '.labels[].name' 2>/dev/null | grep -qx "$L_RUN"; then
-      n=$((n + 1))
-    fi
+    REPO=$(sed -n 's/^REPO=//p' "$d/env"); NUM=$(sed -n 's/^NUM=//p' "$d/env")
+    labels=$(issue_labels "$REPO" "$NUM") || return 1
+    has_label "$labels" "$L_RUN" && n=$((n + 1))
   done
   echo "$n"
 }
 
-# 作業用の clone を探す。無ければ ~/working/<repo> に clone する
+# 作業用の clone を探す。origin が owner/repo と一致するものだけを使う。無ければ ~/working/<repo> に clone する
 find_clone() {
-  local repo="$1" name="${1#*/}" d url
+  local repo="$1" name="${1#*/}" d url slug
   for d in "$WORK_ROOT/$name" "$HOME/$name"; do
     [ -d "$d/.git" ] || continue
-    url=$(git -C "$d" remote get-url origin 2>/dev/null || true)
-    if [[ "$url" == *"/$name.git" || "$url" == *"/$name" || "$url" == *":$repo.git" ]]; then
-      echo "$d"; return 0
-    fi
+    url=$(git -C "$d" remote get-url origin 2>/dev/null) || continue
+    slug=$(sed -E 's#^(git@[^:]+:|https?://[^/]+/|ssh://[^/]+/)##; s#\.git$##' <<<"$url")
+    if [ "${slug,,}" = "${repo,,}" ]; then echo "$d"; return 0; fi
   done
   d="$WORK_ROOT/$name"
   [ -e "$d" ] && die "$d はあるが $repo の clone ではない"
-  gh repo clone "$repo" "$d" >&2
+  gh repo clone "$repo" "$d" >&2 || die "$repo を clone できない"
   echo "$d"
 }
 
 write_prompt() {
-  local repo="$1" num="$2" wt="$3" branch="$4"
+  local repo="$1" num="$2" wt="$3" branch="$4" origin="$5"
   cat <<EOF
 /full-auto $repo#$num の Issue を、PR の作成と CI の確認まで進める。
 
 このセッションは issue-session が起動した(ops#39)。利用者はこの Issue に auto-run を付けて実行を頼んでおり、いまは不在である。
 
-- 作業の場所:worktree $wt(ブランチ $branch、既定ブランチの最新から作成済み)。ここで作業し、ほかのディレクトリは変更しない。
+- 作業の場所:worktree $wt(ブランチ $branch、$origin)。ここで作業し、ほかのディレクトリは変更しない。
 - 最初に \`gh issue view $num -R $repo --comments\` で本文とコメントを読み、完了条件を確かめる。
 - PR を作るまで進める。PR 本文に「Closes $repo#$num」を書く。CI の結果を見て、落ちていれば直す。
 - マージはしない。利用者が PR を見て判断する。
@@ -89,21 +102,19 @@ write_prompt() {
 - 終えるとき(PR を作った、または止めた)は、次の 2 つを必ず行う。
   1. Issue に結果をコメントする:PR の URL、または止めた理由と利用者にしてほしいこと。
   2. \`gh issue edit $num -R $repo --remove-label $L_REQ --remove-label $L_RUN\` でラベルを外す。
-- worktree は削除しない。PR がマージされるか閉じられたら、issue-session gc が削除する。
+- コミットは push しておく。worktree は削除しない。PR がマージされるか閉じられたら、issue-session gc が削除する。
 EOF
 }
 
 cmd_start() {
-  local repo num dir clone name wt branch base sid
+  local repo num dir state labels running clone name wt branch base origin sid
   read -r repo num < <(parse_ref "$1")
   dir=$(state_path "$repo" "$num")
-  [ -d "$dir" ] && die "$repo#$num はすでに起動している($dir)"
 
-  local state
   state=$(gh issue view "$num" -R "$repo" --json state -q .state) || die "$repo#$num を読めない"
   [ "$state" = OPEN ] || die "$repo#$num は open ではない($state)"
 
-  local running; running=$(running_count)
+  running=$(running_count) || die "稼働中のセッションを数えられない(gh の失敗)"
   if [ "$running" -ge "$MAX" ]; then
     ensure_label "$repo" "$L_REQ" 1d76db "AI のセッションに実行を頼む(issue-session)"
     gh issue edit "$num" -R "$repo" --add-label "$L_REQ" >/dev/null
@@ -111,58 +122,88 @@ cmd_start() {
     return 0
   fi
 
+  # mkdir を取り合いの印にする。tick と手動の start が重なっても、起動するのは一方だけ
+  mkdir "$dir" 2>/dev/null || die "$repo#$num はすでに起動している($dir)"
+  # 失敗したら状態を消す。消さないと tick がこの Issue を二度と拾わない
+  # (trap はスクリプトの終了時に動くので、関数のローカル変数ではなくグローバル変数で渡す)
+  START_DIR="$dir"; START_OK=0
+  trap '[ "${START_OK:-0}" = 1 ] || rm -rf "${START_DIR:?}"' EXIT
+
   clone=$(find_clone "$repo")
   name="${repo#*/}"
   wt="$WORK_ROOT/$name-issue$num"
   branch="issue/$num"
-  git -C "$clone" fetch -q origin
-  base=$(git -C "$clone" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null ||
-         echo "origin/$(gh repo view "$repo" --json defaultBranchRef -q .defaultBranchRef.name)")
-  if [ ! -d "$wt" ]; then
-    if git -C "$clone" show-ref -q --verify "refs/heads/$branch"; then
-      git -C "$clone" worktree add -q "$wt" "$branch"
-    else
-      git -C "$clone" worktree add -q -b "$branch" "$wt" "$base"
+  git -C "$clone" fetch -q --prune origin
+  git -C "$clone" remote set-head origin -a >/dev/null 2>&1 || true
+  base=$(git -C "$clone" symbolic-ref -q --short refs/remotes/origin/HEAD) ||
+    base="origin/$(gh repo view "$repo" --json defaultBranchRef -q .defaultBranchRef.name)" ||
+    die "$repo の既定ブランチが分からない"
+
+  if [ -e "$wt" ]; then
+    if ! git -C "$wt" rev-parse --is-inside-work-tree >/dev/null 2>&1 ||
+       [ "$(git -C "$wt" rev-parse --abbrev-ref HEAD)" != "$branch" ]; then
+      die "$wt はあるが $branch の worktree ではない"
     fi
+    origin="前回の起動で作った既存の worktree。既定ブランチより古いことがあるので、必要なら取り込む"
+  elif git -C "$clone" show-ref -q --verify "refs/heads/$branch"; then
+    git -C "$clone" worktree add -q "$wt" "$branch"
+    origin="既存のブランチ。既定ブランチより古いことがあるので、必要なら取り込む"
+  elif git -C "$clone" show-ref -q --verify "refs/remotes/origin/$branch"; then
+    git -C "$clone" worktree add -q -b "$branch" "$wt" "origin/$branch"
+    origin="リモートに残っていた origin/$branch から作成。既定ブランチより古いことがあるので、必要なら取り込む"
+  else
+    git -C "$clone" worktree add -q -b "$branch" "$wt" "$base"
+    origin="$base の最新から作成済み"
   fi
 
-  mkdir -p "$dir"
-  write_prompt "$repo" "$num" "$wt" "$branch" >"$dir/prompt.md"
+  write_prompt "$repo" "$num" "$wt" "$branch" "$origin" >"$dir/prompt.md"
 
   ensure_label "$repo" "$L_REQ" 1d76db "AI のセッションに実行を頼む(issue-session)"
   ensure_label "$repo" "$L_RUN" fbca04 "AI のセッションが作業中(issue-session)"
   gh issue edit "$num" -R "$repo" --add-label "$L_REQ" --add-label "$L_RUN" >/dev/null
 
-  if ! sid=$(CLAUDE_TOWER_PROGRAM="$PROGRAM" "$TOWER" open "$wt" --prompt-file "$dir/prompt.md"); then
-    gh issue edit "$num" -R "$repo" --remove-label "$L_RUN" >/dev/null || true
-    rm -rf "$dir"
+  # tower open の前に記録を書く。途中で止まっても、起動した事実が残るようにするため
+  local started; started=$(date -Is)
+  write_env() {
+    { printf 'REPO=%q\nNUM=%q\nCLONE=%q\nWORKTREE=%q\nBRANCH=%q\nTOWER_ID=%q\nSTARTED=%q\n' \
+        "$repo" "$num" "$clone" "$wt" "$branch" "$1" "$started"; } >"$dir/env.tmp"
+    mv "$dir/env.tmp" "$dir/env"
+  }
+  write_env ""
+
+  if ! sid=$(CLAUDE_TOWER_PROGRAM="$PROGRAM" "$TOWER" open "$wt" --prompt-file "$dir/prompt.md" </dev/null) ||
+     ! sid=$(tail -n1 <<<"$sid") || [[ ! "$sid" =~ ^tower_[A-Za-z0-9_-]+$ ]]; then
+    # 再試行を繰り返さないよう、auto-run も外して利用者に知らせる
+    gh issue edit "$num" -R "$repo" --remove-label "$L_REQ" --remove-label "$L_RUN" >/dev/null || true
+    gh issue comment "$num" -R "$repo" --body "issue-session がセッションを起動できなかった(tower open の失敗)。nuc11 の journalctl --user -u issue-session を確かめ、もう一度頼むときは $L_REQ を付け直す。" >/dev/null || true
     die "tower open に失敗した($repo#$num)"
   fi
+  write_env "$sid"
+  START_OK=1
   # タイトルで一覧から見分けられるようにする(失敗しても作業には影響しない)
   "$TOWER" rename --session "$sid" "$name#$num - issue-session" >/dev/null 2>&1 || true
-
-  cat >"$dir/env" <<EOF
-REPO=$repo
-NUM=$num
-CLONE=$clone
-WORKTREE=$wt
-BRANCH=$branch
-TOWER_ID=$sid
-STARTED=$(date -Is)
-EOF
-  gh issue comment "$num" -R "$repo" --body "issue-session がセッションを起動した(nuc11、tower \`$sid\`、worktree \`$wt\`)。PR の作成まで進める。" >/dev/null
+  gh issue comment "$num" -R "$repo" --body "issue-session がセッションを起動した(nuc11、tower \`$sid\`、worktree \`$wt\`)。PR の作成まで進める。" >/dev/null || true
   log "起動した:$repo#$num tower=$sid worktree=$wt"
 }
 
 cmd_tick() {
-  local dry="${1:-}" running free repo num line
-  running=$(running_count)
+  local dry="${1:-}" running free repo num found dir labels
+  # 済んだものを先に片付け、空きを作る
+  cmd_gc "$dry"
+  running=$(running_count) || die "稼働中のセッションを数えられない(gh の失敗)"
   free=$((MAX - running))
-  # gh search は open な Issue を owner 全体から探す。すでに状態があるものは飛ばす
-  while read -r line; do
-    [ -n "$line" ] || continue
-    read -r repo num <<<"$line"
-    [ -d "$(state_path "$repo" "$num")" ] && continue
+  found=$(gh search issues --owner "$OWNER" --label "$L_REQ" --state open --limit 50 \
+            --json repository,number -q '.[] | "\(.repository.nameWithOwner) \(.number)"') ||
+    die "auto-run の Issue を検索できない"
+  while read -r repo num; do
+    [ -n "${repo:-}" ] || continue
+    dir=$(state_path "$repo" "$num")
+    if [ -d "$dir" ]; then
+      # 前回のセッションが残っている(PR が open など)。付け直された auto-run は、片付いてから拾う
+      labels=$(issue_labels "$repo" "$num" 2>/dev/null || true)
+      has_label "$labels" "$L_RUN" || log "待ち:$repo#$num(前回のセッションが片付くまで)"
+      continue
+    fi
     if [ "$free" -le 0 ]; then
       log "待ち:$repo#$num(稼働中 $running / 上限 $MAX)"
       continue
@@ -170,30 +211,62 @@ cmd_tick() {
     if [ "$dry" = --dry-run ]; then
       log "起動する予定:$repo#$num"
     else
-      # die は exit するので、1 件の失敗で残りを止めないようサブシェルで呼ぶ
-      ( cmd_start "$repo#$num" ) || log "起動に失敗した:$repo#$num"
+      # 別のプロセスで起動する。set -e を確実に効かせ、標準入力(この一覧)を読ませないため
+      "$SELF" start "$repo#$num" </dev/null || log "起動に失敗した:$repo#$num"
     fi
     free=$((free - 1))
-  done < <(gh search issues --owner "$OWNER" --label "$L_REQ" --state open --limit 50 \
-             --json repository,number -q '.[] | "\(.repository.nameWithOwner) \(.number)"')
-  cmd_gc "$dry"
+  done <<<"$found"
+}
+
+# ブランチのコミットがすべて origin か PR に載っているか(載っていなければ削除しない)
+pushed() {
+  local clone="$1" branch="$2" heads="$3" tip h
+  git -C "$clone" show-ref -q --verify "refs/heads/$branch" || return 0
+  [ -z "$(git -C "$clone" rev-list "$branch" --not --remotes=origin)" ] && return 0
+  tip=$(git -C "$clone" rev-parse "$branch")
+  for h in $heads; do
+    [ "$h" = "$tip" ] && return 0
+    git -C "$clone" merge-base --is-ancestor "$tip" "$h" 2>/dev/null && return 0
+  done
+  return 1
 }
 
 cmd_gc() {
-  local dry="${1:-}" d REPO NUM CLONE WORKTREE BRANCH TOWER_ID STARTED prs istate labels
+  local dry="${1:-}" d labels prs states heads istate
+  local REPO NUM CLONE WORKTREE BRANCH TOWER_ID STARTED
   for d in "$STATE_DIR"/*/; do
     [ -f "$d/env" ] || continue
     # shellcheck disable=SC1091
     . "$d/env"
-    labels=$(gh issue view "$NUM" -R "$REPO" --json labels -q '.labels[].name' 2>/dev/null) || continue
-    grep -qx "$L_RUN" <<<"$labels" && continue   # まだ作業中
-    prs=$(gh pr list -R "$REPO" --head "$BRANCH" --state all --json state -q '.[].state')
-    istate=$(gh issue view "$NUM" -R "$REPO" --json state -q .state)
+    labels=$(issue_labels "$REPO" "$NUM") || continue
+    if has_label "$labels" "$L_RUN"; then
+      # 作業中のはずのセッションが死んでいたら、枠を空けて利用者に知らせる
+      if [ -n "$TOWER_ID" ] && ! tower_alive "$TOWER_ID"; then
+        if [ "$dry" = --dry-run ]; then
+          log "止まったセッションのラベルを外す予定:$REPO#$NUM"
+        else
+          gh issue edit "$NUM" -R "$REPO" --remove-label "$L_REQ" --remove-label "$L_RUN" >/dev/null || continue
+          gh issue comment "$NUM" -R "$REPO" --body "issue-session のセッション(tower \`$TOWER_ID\`)が、終了の処理をせずに止まった。worktree \`$WORKTREE\` は残してある。もう一度頼むときは $L_REQ を付け直す。" >/dev/null || true
+          log "止まったセッションのラベルを外した:$REPO#$NUM"
+        fi
+      fi
+      continue
+    fi
+    # 今回の起動より後に作られた PR だけを見る(前回の起動の閉じた PR で判断しない)
+    prs=$(gh pr list -R "$REPO" --head "$BRANCH" --state all --json state,createdAt,headRefOid \
+            -q ".[] | select(.createdAt >= \"$(date -u -d "$STARTED" +%FT%TZ)\") | \"\(.state) \(.headRefOid)\"") || continue
+    istate=$(gh issue view "$NUM" -R "$REPO" --json state -q .state) || continue
+    states=$(awk '{print $1}' <<<"$prs"); heads=$(awk '{print $2}' <<<"$prs")
     # 片付けるのは、PR がすべてマージ済みか閉じられたとき。PR が無ければ Issue が閉じられたとき
     if [ -n "$prs" ]; then
-      grep -qx OPEN <<<"$prs" && continue
+      has_label "$states" OPEN && continue
     else
       [ "$istate" = CLOSED ] || continue
+    fi
+    git -C "$CLONE" fetch -q --prune origin || continue
+    if ! pushed "$CLONE" "$BRANCH" "$heads"; then
+      log "push されていないコミットがあるため残した:$BRANCH($REPO#$NUM、$WORKTREE)"
+      continue
     fi
     if [ "$dry" = --dry-run ]; then
       log "片付ける予定:$REPO#$NUM($WORKTREE、tower $TOWER_ID)"
@@ -203,15 +276,16 @@ cmd_gc() {
       log "worktree に未コミットの変更があるため残した:$WORKTREE($REPO#$NUM)"
       continue
     fi
+    git -C "$CLONE" worktree prune
     git -C "$CLONE" branch -D "$BRANCH" >/dev/null 2>&1 || true
-    "$TOWER" delete "$TOWER_ID" --force >/dev/null 2>&1 || true
+    [ -n "$TOWER_ID" ] && { "$TOWER" delete "$TOWER_ID" --force >/dev/null 2>&1 || true; }
     rm -rf "$d"
     log "片付けた:$REPO#$NUM"
   done
 }
 
 cmd_status() {
-  local d REPO NUM WORKTREE TOWER_ID STARTED labels
+  local d labels REPO NUM WORKTREE TOWER_ID STARTED
   for d in "$STATE_DIR"/*/; do
     [ -f "$d/env" ] || continue
     # shellcheck disable=SC1091
