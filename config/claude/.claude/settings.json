@@ -66,6 +66,13 @@
     }
   },
   "alwaysThinkingEnabled": false,
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "autoCompactWindow": "auto"
+    }
+  },
+  "skipWorkflowUsageWarning": true,
+  "remoteControlAtStartup": true,
   "agentPushNotifEnabled": true,
   "autoMode": {
     "soft_deny": [
@@ -73,12 +80,5 @@
       "Bash(git push:*) — direct push to main is disallowed by CLAUDE.md; this project requires branch + PR workflow",
       "Bash(gh issue close:*) and ticket-closing actions without an explicit completion comment — CLAUDE.md requires closing comments explain what/why"
     ]
-  },
-  "skipWorkflowUsageWarning": true,
-  "modelSettings": {
-    "claude-opus-5-5": {
-      "autoCompactWindow": 300000
-    }
-  },
-  "remoteControlAtStartup": true
+  }
 }
