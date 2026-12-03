@@ -14,7 +14,9 @@
 # 確かめ、routine-prompt-hashes に足す。
 #
 # 片付けが効かなくなったとき(ハッシュのずれなど)に気づけるよう、子プロセスが
-# WARN_AT 個以上残っていたら notify-human で 1 日 1 回知らせる。
+# WARN_AT 個以上残っていたら notify-human で 1 日 1 回知らせる。Claude Code の更新で
+# 同じプロンプトのハッシュが変わることがある(2026-12-02 に起きた)。上限の 32 に達する前に
+# 気づけるよう、WARN_AT は 8 にしている。
 set -euo pipefail
 
 dry_run=0
@@ -23,7 +25,7 @@ dry_run=0
 here="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
 hashes_file="${REAP_HASHES_FILE:-$here/routine-prompt-hashes}"
 max_age="${REAP_MAX_AGE:-1800}"
-warn_at="${REAP_WARN_AT:-24}"
+warn_at="${REAP_WARN_AT:-8}"
 notify_url="${REAP_NOTIFY_URL:-https://github.com/tapoh22334/ops/issues/7}"
 stamp="${XDG_STATE_HOME:-$HOME/.local/state}/reap-routine-sessions/notified"
 

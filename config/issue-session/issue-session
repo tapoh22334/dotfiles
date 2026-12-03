@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# issue-session — Issue 1 件ごとに独立した Claude のセッションを起動し、PR の作成まで進めさせる。
+#
+#   issue-session start <repo>#<番号>   いますぐ起動する(上限を超えるときは起動せず待たせる)
+#   issue-session tick [--dry-run]       auto-run の Issue を上限まで起動し、済んだものを片付ける(タイマーが呼ぶ)
+#   issue-session gc [--dry-run]         PR がマージされたか閉じられた Issue の worktree とセッションを削除する
+#   issue-session status                 起動したセッションの一覧
+#
+# <repo> は owner を省くと tapoh22334 のリポジトリを指す(例:ops#39)。
+#
+# ラベルの意味(ops#39)
+#   auto-run      利用者が実行を頼んだ。受け箱で見出しに「【実行】」を付けた項目にも付く
+#   auto-running  セッションが作業中。セッションが終わるときに auto-run とともに外す
+#
+# 状態は $STATE_DIR/<owner>__<repo>__<番号>/ に置く(env に起動の記録、prompt.md にプロンプト)。
+# セッションは tower open で起動し、権限の確認で止まらないよう --permission-mode auto で動かす。
+set -euo pipefail
+
+OWNER="${ISSUE_SESSION_OWNER:-tapoh22334}"
+MAX="${ISSUE_SESSION_MAX:-3}"
+STATE_DIR="${ISSUE_SESSION_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/issue-session}"
+WORK_ROOT="${ISSUE_SESSION_WORK_ROOT:-$HOME/working}"
+TOWER="${CLAUDE_TOWER_DIR:-$HOME/.tmux/plugins/claude-tower/tmux-plugin}/scripts/tower.sh"
+PROGRAM="${ISSUE_SESSION_PROGRAM:-claude --permission-mode auto}"
+L_REQ=auto-run
+L_RUN=auto-running
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >&2; }
+die() { log "error: $*"; exit 1; }
+
+# "ops#39" / "owner/ops#39" → "owner/ops 39"
+parse_ref() {
+  local ref="$1" repo num
+  [[ "$ref" =~ ^([A-Za-z0-9_.-]+/)?([A-Za-z0-9_.-]+)#([0-9]+)$ ]] || die "Issue の指定が読めない: $ref(例:ops#39)"
+  repo="${BASH_REMATCH[1]:-$OWNER/}${BASH_REMATCH[2]}"
+  num="${BASH_REMATCH[3]}"
+  printf '%s %s\n' "$repo" "$num"
+}
+
+state_path() { printf '%s/%s__%s\n' "$STATE_DIR" "${1//\//__}" "$2"; }
+
+ensure_label() {
+  local repo="$1" name="$2" color="$3" desc="$4"
+  gh label list -R "$repo" --search "$name" --json name -q '.[].name' | grep -qx "$name" ||
+    gh label create "$name" -R "$repo" --color "$color" --description "$desc" >/dev/null
+}
+
+# 稼働中 = 状態が残っていて、Issue に auto-running が付いている
+running_count() {
+  local n=0 d repo num
+  for d in "$STATE_DIR"/*/; do
+    [ -f "$d/env" ] || continue
+    repo=$(sed -n 's/^REPO=//p' "$d/env"); num=$(sed -n 's/^NUM=//p' "$d/env")
+    if gh issue view "$num" -R "$repo" --json labels -q '.labels[].name' 2>/dev/null | grep -qx "$L_RUN"; then
+      n=$((n + 1))
+    fi
+  done
+  echo "$n"
+}
+
+# 作業用の clone を探す。無ければ ~/working/<repo> に clone する
+find_clone() {
+  local repo="$1" name="${1#*/}" d url
+  for d in "$WORK_ROOT/$name" "$HOME/$name"; do
+    [ -d "$d/.git" ] || continue
+    url=$(git -C "$d" remote get-url origin 2>/dev/null || true)
+    if [[ "$url" == *"/$name.git" || "$url" == *"/$name" || "$url" == *":$repo.git" ]]; then
+      echo "$d"; return 0
+    fi
+  done
+  d="$WORK_ROOT/$name"
+  [ -e "$d" ] && die "$d はあるが $repo の clone ではない"
+  gh repo clone "$repo" "$d" >&2
+  echo "$d"
+}
+
+write_prompt() {
+  local repo="$1" num="$2" wt="$3" branch="$4"
+  cat <<EOF
+/full-auto $repo#$num の Issue を、PR の作成と CI の確認まで進める。
+
+このセッションは issue-session が起動した(ops#39)。利用者はこの Issue に auto-run を付けて実行を頼んでおり、いまは不在である。
+
+- 作業の場所:worktree $wt(ブランチ $branch、既定ブランチの最新から作成済み)。ここで作業し、ほかのディレクトリは変更しない。
+- 最初に \`gh issue view $num -R $repo --comments\` で本文とコメントを読み、完了条件を確かめる。
+- PR を作るまで進める。PR 本文に「Closes $repo#$num」を書く。CI の結果を見て、落ちていれば直す。
+- マージはしない。利用者が PR を見て判断する。
+- 利用者にしか解決できない事項に当たったら、~/.claude/CLAUDE.md の手順で needs-human の Issue にし、そこで止める。
+- 終えるとき(PR を作った、または止めた)は、次の 2 つを必ず行う。
+  1. Issue に結果をコメントする:PR の URL、または止めた理由と利用者にしてほしいこと。
+  2. \`gh issue edit $num -R $repo --remove-label $L_REQ --remove-label $L_RUN\` でラベルを外す。
+- worktree は削除しない。PR がマージされるか閉じられたら、issue-session gc が削除する。
+EOF
+}
+
+cmd_start() {
+  local repo num dir clone name wt branch base sid
+  read -r repo num < <(parse_ref "$1")
+  dir=$(state_path "$repo" "$num")
+  [ -d "$dir" ] && die "$repo#$num はすでに起動している($dir)"
+
+  local state
+  state=$(gh issue view "$num" -R "$repo" --json state -q .state) || die "$repo#$num を読めない"
+  [ "$state" = OPEN ] || die "$repo#$num は open ではない($state)"
+
+  local running; running=$(running_count)
+  if [ "$running" -ge "$MAX" ]; then
+    ensure_label "$repo" "$L_REQ" 1d76db "AI のセッションに実行を頼む(issue-session)"
+    gh issue edit "$num" -R "$repo" --add-label "$L_REQ" >/dev/null
+    log "上限 $MAX に達している(稼働中 $running)。$repo#$num は $L_REQ を付けて待たせる"
+    return 0
+  fi
+
+  clone=$(find_clone "$repo")
+  name="${repo#*/}"
+  wt="$WORK_ROOT/$name-issue$num"
+  branch="issue/$num"
+  git -C "$clone" fetch -q origin
+  base=$(git -C "$clone" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null ||
+         echo "origin/$(gh repo view "$repo" --json defaultBranchRef -q .defaultBranchRef.name)")
+  if [ ! -d "$wt" ]; then
+    if git -C "$clone" show-ref -q --verify "refs/heads/$branch"; then
+      git -C "$clone" worktree add -q "$wt" "$branch"
+    else
+      git -C "$clone" worktree add -q -b "$branch" "$wt" "$base"
+    fi
+  fi
+
+  mkdir -p "$dir"
+  write_prompt "$repo" "$num" "$wt" "$branch" >"$dir/prompt.md"
+
+  ensure_label "$repo" "$L_REQ" 1d76db "AI のセッションに実行を頼む(issue-session)"
+  ensure_label "$repo" "$L_RUN" fbca04 "AI のセッションが作業中(issue-session)"
+  gh issue edit "$num" -R "$repo" --add-label "$L_REQ" --add-label "$L_RUN" >/dev/null
+
+  if ! sid=$(CLAUDE_TOWER_PROGRAM="$PROGRAM" "$TOWER" open "$wt" --prompt-file "$dir/prompt.md"); then
+    gh issue edit "$num" -R "$repo" --remove-label "$L_RUN" >/dev/null || true
+    rm -rf "$dir"
+    die "tower open に失敗した($repo#$num)"
+  fi
+  # タイトルで一覧から見分けられるようにする(失敗しても作業には影響しない)
+  "$TOWER" rename --session "$sid" "$name#$num - issue-session" >/dev/null 2>&1 || true
+
+  cat >"$dir/env" <<EOF
+REPO=$repo
+NUM=$num
+CLONE=$clone
+WORKTREE=$wt
+BRANCH=$branch
+TOWER_ID=$sid
+STARTED=$(date -Is)
+EOF
+  gh issue comment "$num" -R "$repo" --body "issue-session がセッションを起動した(nuc11、tower \`$sid\`、worktree \`$wt\`)。PR の作成まで進める。" >/dev/null
+  log "起動した:$repo#$num tower=$sid worktree=$wt"
+}
+
+cmd_tick() {
+  local dry="${1:-}" running free repo num line
+  running=$(running_count)
+  free=$((MAX - running))
+  # gh search は open な Issue を owner 全体から探す。すでに状態があるものは飛ばす
+  while read -r line; do
+    [ -n "$line" ] || continue
+    read -r repo num <<<"$line"
+    [ -d "$(state_path "$repo" "$num")" ] && continue
+    if [ "$free" -le 0 ]; then
+      log "待ち:$repo#$num(稼働中 $running / 上限 $MAX)"
+      continue
+    fi
+    if [ "$dry" = --dry-run ]; then
+      log "起動する予定:$repo#$num"
+    else
+      # die は exit するので、1 件の失敗で残りを止めないようサブシェルで呼ぶ
+      ( cmd_start "$repo#$num" ) || log "起動に失敗した:$repo#$num"
+    fi
+    free=$((free - 1))
+  done < <(gh search issues --owner "$OWNER" --label "$L_REQ" --state open --limit 50 \
+             --json repository,number -q '.[] | "\(.repository.nameWithOwner) \(.number)"')
+  cmd_gc "$dry"
+}
+
+cmd_gc() {
+  local dry="${1:-}" d REPO NUM CLONE WORKTREE BRANCH TOWER_ID STARTED prs istate labels
+  for d in "$STATE_DIR"/*/; do
+    [ -f "$d/env" ] || continue
+    # shellcheck disable=SC1091
+    . "$d/env"
+    labels=$(gh issue view "$NUM" -R "$REPO" --json labels -q '.labels[].name' 2>/dev/null) || continue
+    grep -qx "$L_RUN" <<<"$labels" && continue   # まだ作業中
+    prs=$(gh pr list -R "$REPO" --head "$BRANCH" --state all --json state -q '.[].state')
+    istate=$(gh issue view "$NUM" -R "$REPO" --json state -q .state)
+    # 片付けるのは、PR がすべてマージ済みか閉じられたとき。PR が無ければ Issue が閉じられたとき
+    if [ -n "$prs" ]; then
+      grep -qx OPEN <<<"$prs" && continue
+    else
+      [ "$istate" = CLOSED ] || continue
+    fi
+    if [ "$dry" = --dry-run ]; then
+      log "片付ける予定:$REPO#$NUM($WORKTREE、tower $TOWER_ID)"
+      continue
+    fi
+    if [ -d "$WORKTREE" ] && ! git -C "$CLONE" worktree remove "$WORKTREE"; then
+      log "worktree に未コミットの変更があるため残した:$WORKTREE($REPO#$NUM)"
+      continue
+    fi
+    git -C "$CLONE" branch -D "$BRANCH" >/dev/null 2>&1 || true
+    "$TOWER" delete "$TOWER_ID" --force >/dev/null 2>&1 || true
+    rm -rf "$d"
+    log "片付けた:$REPO#$NUM"
+  done
+}
+
+cmd_status() {
+  local d REPO NUM WORKTREE TOWER_ID STARTED labels
+  for d in "$STATE_DIR"/*/; do
+    [ -f "$d/env" ] || continue
+    # shellcheck disable=SC1091
+    . "$d/env"
+    labels=$(gh issue view "$NUM" -R "$REPO" --json labels -q '[.labels[].name] | join(",")' 2>/dev/null || echo '?')
+    printf '%s#%s\t%s\t%s\t%s\t[%s]\n' "$REPO" "$NUM" "$STARTED" "$TOWER_ID" "$WORKTREE" "$labels"
+  done
+}
+
+mkdir -p "$STATE_DIR"
+case "${1:-}" in
+  start) [ $# -eq 2 ] || die "使い方:issue-session start <repo>#<番号>"; cmd_start "$2" ;;
+  tick) cmd_tick "${2:-}" ;;
+  gc) cmd_gc "${2:-}" ;;
+  status) cmd_status ;;
+  *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
