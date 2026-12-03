@@ -1,0 +1,16 @@
+# auto-run の Issue にセッションを起動し、済んだものを片付ける(issue-session 参照、ops#39)
+# 設置: ~/.config/systemd/user/ に .service と .timer をリンクし、
+#       systemctl --user enable --now issue-session.timer
+[Unit]
+Description=Start Claude sessions for auto-run issues and clean up finished ones
+
+[Service]
+Type=oneshot
+# gh(linuxbrew)・claude(~/.local/bin)・notify-human(~/bin)を対話シェルと同じ場所から使う
+Environment=PATH=%h/bin:%h/.local/bin:/home/linuxbrew/.linuxbrew/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.dotfiles/config/issue-session/issue-session tick
+# tower open がこのサービスの中で tmux サーバーを起動することがある(再起動の直後など)。
+# 既定の KillMode=control-group では、tick が終わるとそのサーバーとセッションまで止められる
+KillMode=process
+# gh や git fetch が固まっても、次の tick が動けるようにする
+TimeoutStartSec=8min
