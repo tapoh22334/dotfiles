@@ -18,6 +18,7 @@ sources:
       expert-coverage: pipelines/expert-coverage
       marketing-knowledge: pipelines/marketing-knowledge
       research-team: pipelines/research-team
+      research-history: pipelines/research-history
       vf-pipeline: pipelines/value-forge/skills/vf-pipeline
       vf-orient: pipelines/value-forge/skills/vf-orient
       vf-articulate: pipelines/value-forge/skills/vf-articulate
@@ -28,7 +29,7 @@ sources:
       vf-acceptance: pipelines/value-forge/skills/vf-acceptance
       vf-trace: pipelines/value-forge/skills/vf-trace
       vf-retro: pipelines/value-forge/skills/vf-retro
-    skills: [expert-coverage, marketing-knowledge, research-team, vf-pipeline, vf-orient, vf-articulate, vf-requirements, vf-userflows, vf-harness, vf-construct, vf-acceptance, vf-trace, vf-retro]
+    skills: [expert-coverage, marketing-knowledge, research-team, research-history, vf-pipeline, vf-orient, vf-articulate, vf-requirements, vf-userflows, vf-harness, vf-construct, vf-acceptance, vf-trace, vf-retro]
 
   - name: compute
     repo: tapoh22334/compute
