@@ -284,3 +284,13 @@ fi
 [[ -d "$HOME/bin" ]] && export PATH="$HOME/bin:$PATH"
 
 export PATH="$HOME/.local/bin:$PATH"
+
+# Claude Code のシェルでは alias を使わない(#98)
+# Claude Code は対話シェルの alias を写し取って Bash ツールで使う。ls が eza に置き換わると、
+# 入力がつながったままのとき eza がファイル名の入力を待ち、コマンドが終わらなくなる。
+# 書いたコマンドが素のコマンドとして動くように、oh-my-zsh の分も含めてすべて外す。
+if [[ -n $CLAUDECODE ]]; then
+  unalias -m '*'
+  unalias -s -m '*' 2>/dev/null
+  unalias -g -m '*' 2>/dev/null
+fi
