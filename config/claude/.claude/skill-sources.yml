@@ -10,11 +10,49 @@
 # skills は「配置後に ~/.claude/skills に存在するはずの名前」で、検査に使う。
 
 sources:
-  - name: value-forge
-    repo: tapoh22334/value-forge
-    path: ~/working/value-forge
-    install: scripts/install.sh
-    skills: [vf-pipeline, vf-orient, vf-articulate, vf-requirements, vf-userflows, vf-harness, vf-construct, vf-acceptance, vf-trace, vf-retro]
+  # value-forge は ways-of-working へ移った(tapoh22334/value-forge はアーカイブ済み)。
+  - name: ways-of-working
+    repo: tapoh22334/ways-of-working
+    path: ~/working/ways-of-working
+    link:
+      expert-coverage: pipelines/expert-coverage
+      marketing-knowledge: pipelines/marketing-knowledge
+      research-team: pipelines/research-team
+      vf-pipeline: pipelines/value-forge/skills/vf-pipeline
+      vf-orient: pipelines/value-forge/skills/vf-orient
+      vf-articulate: pipelines/value-forge/skills/vf-articulate
+      vf-requirements: pipelines/value-forge/skills/vf-requirements
+      vf-userflows: pipelines/value-forge/skills/vf-userflows
+      vf-harness: pipelines/value-forge/skills/vf-harness
+      vf-construct: pipelines/value-forge/skills/vf-construct
+      vf-acceptance: pipelines/value-forge/skills/vf-acceptance
+      vf-trace: pipelines/value-forge/skills/vf-trace
+      vf-retro: pipelines/value-forge/skills/vf-retro
+    skills: [expert-coverage, marketing-knowledge, research-team, vf-pipeline, vf-orient, vf-articulate, vf-requirements, vf-userflows, vf-harness, vf-construct, vf-acceptance, vf-trace, vf-retro]
+
+  - name: compute
+    repo: tapoh22334/compute
+    path: ~/compute
+    link:
+      compute: skill
+    skills: [compute]
+
+  - name: monitoring
+    repo: tapoh22334/private-monitoring
+    path: ~/monitoring
+    link:
+      grafana-board: .claude/skills/grafana-board
+    skills: [grafana-board]
+
+  # 外部の公開リポジトリ(MIT)。手を加えずに使う。
+  - name: marketingskills
+    repo: coreyhaines31/marketingskills
+    path: ~/.local/share/skill-sources/marketingskills
+    link:
+      copy-editing: skills/copy-editing
+      copywriting: skills/copywriting
+      product-marketing: skills/product-marketing
+    skills: [copy-editing, copywriting, product-marketing]
 
   - name: claude-tower
     repo: tapoh22334/claude-tower
