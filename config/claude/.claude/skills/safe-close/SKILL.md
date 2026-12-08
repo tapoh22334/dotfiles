@@ -113,6 +113,30 @@ safe-close はチケット単位で作業を閉じるために使う。片付け
 
 S1〜S3 で作った issue の番号は、主題 issue へのコメントと最後の報告に記載する。
 
+### S4. プロセスの不備を提案箱に入れる
+
+このセッションで遭遇したプロセスの不備(スキル・CLAUDE.md・ワークフロー・道具の誤り・欠落・守れなかった指示)を、
+improvement-box スキルの「振り返りの問い」に沿って挙げ、ways-of-working の提案箱に入れる。手順・書式・入れないものは
+そのスキルにある。S1〜S3 は主題とこの作業の扱いを決める。S4 は、次のセッションのために進め方の不備を残す。
+
+- 既に Issue がある不備は、その Issue にコメントする。成果物の設計についての所有者の指摘は、提案にしない。
+  設計原則の仕組み(design-lenses)に渡す。渡し方は improvement-box の「Issue との分担」にある。
+- 提案は 1 件 1 ファイルで書き、`box.py drop` で投入する。最後の行に出力される PR の URL を、段 4 の報告に書く。
+- 気づいた不備を、この段で CLAUDE.md やスキルに書き足さない。提案箱の解析が反映する。
+- 不備がなければ投入しない。段 4 の報告に「提案箱: なし」と書く。
+
+improvement-box スキルがないマシン(`~/.claude/skills/improvement-box` がない)では、SKILL.md と box.py を
+ways-of-working の main から作業用のディレクトリに取得する。SKILL.md を読んでから投入する。
+
+```bash
+W=<作業用のディレクトリ>
+for f in SKILL.md scripts/box.py; do
+  gh api "repos/tapoh22334/ways-of-working/contents/pipelines/improvement-box/$f" \
+    -H "Accept: application/vnd.github.raw" > "$W/$(basename "$f")"
+done
+python3 "$W/box.py" drop <提案のファイル>...
+```
+
 ## 関門 — 畳む前に所有を確かめる
 
 順に確かめる。ここは読み取りだけで、まだ何も変更しない。
@@ -270,7 +294,7 @@ S1 で閉じると決まったときは、報告の前に、Tower のこのセ�
 セッションの実態が一致しなくなる。
 
 続けて、閉じられる状態を報告する。短く:主題の判定(S1 の推奨。続ける・引き継いで閉じる・分け直して閉じるのどれか)、Tower を完了にしたか(しなかったときは理由)、何を区切りのよい段階まで進めたか(push URL / PR)、どの記録先に何を
-書いたか、S1〜S3 で作った issue、段 3 で削除した作業データ、**あえて触らなかったもの**(「`dist-windows/` は帰属不明のため
+書いたか、S1〜S3 で作った issue、S4 で投入した提案箱の PR の URL(なければ「提案箱: なし」)、段 3 で削除した作業データ、**あえて触らなかったもの**(「`dist-windows/` は帰属不明のため
 残置」「上流が進んでいたため push 保留」「PR 未マージのためワークツリーを残置」)、次に開くとき最初に見る場所を報告する。
 
 「触らなかったもの」の明示が、このスキルでは特に重要 — それが「他を壊して
@@ -287,6 +311,7 @@ GitHub Issues、`~/CLAUDE.md` のタスク管理節)。
 | 途中経過・仮説・次の一手・判断の記録 | 対象 issue へのコメント(無ければ github-tickets で作る) |
 | 主題から離れた作業の途中経過 | その作業の issue(S2) |
 | 対応要否を調べる必要がある懸念 | `triage` の issue(S3)。メモやコメントにしない |
+| スキル・CLAUDE.md・ワークフロー・道具の不備の観測 | ways-of-working の提案箱(S4)。CLAUDE.md やスキルに直接書き足さない |
 | 続けて使う知識・判断 | リポジトリの文書(置き場はプロジェクトの CLAUDE.md に従う。例: `decisions/`) |
 
 会話の未加工のログは SessionEnd hook(`~/.claude/hooks/archive-transcripts.sh`)が
