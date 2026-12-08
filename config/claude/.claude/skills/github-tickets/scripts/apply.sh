@@ -103,12 +103,13 @@ def walk(nodes, parent_key, level, depth):
         seen.add(key)
         # Count rules apply to new nodes only: an adopted parent may list just
         # the children being added now.
-        if not n.get("issue"):
-            if level_here in ("epic", "story") and len(kids) < 2:
-                fix = "make it a Task" if level_here == "story" else "drop the Epic"
-                violations.append(f"{level_here} {n['title']!r} has {len(kids)} child(ren); needs 2+ ({fix})")
-            if level_here in ("task", "subtask") and kids:
-                violations.append(f"{level_here} {n['title']!r} has children; only Epic and Story split")
+        if not n.get("issue") and level_here in ("epic", "story") and len(kids) < 2:
+            fix = "make it a Task" if level_here == "story" else "drop the Epic"
+            violations.append(f"{level_here} {n['title']!r} has {len(kids)} child(ren); needs 2+ ({fix})")
+        # A Task or Subtask never splits, adopted or not: a child under a pinned
+        # Subtask would be filed as a fourth level.
+        if level_here in ("task", "subtask") and kids:
+            violations.append(f"{level_here} {n['title']!r} has children; only Epic and Story split")
         labels = as_list(n, "labels")
         typed = [l for l in labels if l.startswith("type::")]
         if typed:
@@ -237,6 +238,31 @@ preflight() {
     note_fail "cannot list open issues in $REPO — duplicate-title check did not run"
   fi
 
+  # A pinned number is trusted by every later step: apply re-links it under the
+  # node's parent, and verify used to check only its labels. A typo once could
+  # move an unrelated open issue under another parent and still verify, so the
+  # title on GitHub has to be the node's title. The state is kept for the plan.
+  while IFS=$'\t' read -r key _p _lv title _l _a _m issue _f; do
+    [ "$issue" = "-" ] && continue
+    local got
+    if ! got="$(gh issue view "$issue" --repo "$REPO" --json state,title 2>/dev/null |
+         python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["state"]+"\t"+" ".join(d["title"].replace("\t"," ").split("\n")).strip())')"; then
+      note_fail "#$issue cannot be read — check the number on '$title'"; continue
+    fi
+    local gstate="${got%%$'\t'*}" gtitle="${got#*$'\t'}"
+    printf '%s\t%s\t%s\n' "$key" "$issue" "$gstate" >>"$PINNED"
+    [ "$gtitle" = "$title" ] ||
+      note_fail "#$issue is titled '$gtitle' on GitHub, but the node says '$title' — wrong number, or update the node's title"
+  done <<<"$ROWS_TSV"
+
+  # New work under a closed issue stays open where closed views hide it.
+  while IFS=$'\t' read -r _k parent _lv title _l _a _m issue _f; do
+    if [ "$issue" != "-" ] || [ "$parent" = "-" ]; then continue; fi
+    local pinfo; pinfo="$(grep -P "^\Q$parent\E\t" "$PINNED" || true)"
+    [ "$(cut -f3 <<<"$pinfo")" = CLOSED ] &&
+      echo "  · warning: new node '$title' goes under closed #$(cut -f2 <<<"$pinfo") — reopen it, or place the node elsewhere"
+  done <<<"$ROWS_TSV"
+
   # grep -vx '-' strips the placeholder; without it a label named "-" gets created.
   local want; want="$(cut -f5 <<<"$ROWS_TSV" | tr ',' '\n' | sort -u | grep -v '^$' | grep -vx -- '-' || true)"
   local have; have="$(gh label list --repo "$REPO" --limit 200 --json name -q '.[].name' 2>/dev/null || true)"
@@ -246,6 +272,8 @@ preflight() {
   done <<<"$want"
 }
 
+# key, number and state of every pinned node, filled by preflight.
+PINNED="$(mktemp)"; STATE="$(mktemp)"; trap 'rm -f "$PINNED" "$STATE"' EXIT
 preflight
 if [ "$MODE" = check ]; then
   [ "$PREFLIGHT_FAIL" -eq 0 ] && echo "preflight OK" || echo "preflight FAILED"
@@ -264,11 +292,13 @@ fi
 # ---- plan --------------------------------------------------------------------
 show_plan() {
   echo; echo "plan ($REPO${PROJ_NUM:+, project #$PROJ_NUM}):"
-  while IFS=$'\t' read -r _k _p _lv title labels _a _m issue _f depth; do
+  while IFS=$'\t' read -r key _p _lv title labels _a _m issue _f depth; do
     labels="$(unblank "$labels")"; issue="$(unblank "$issue")"
     local indent; indent="$(printf '%*s' $((depth * 2 + 2)) '')"
-    printf '%s%s %s%s\n' "$indent" "$([ -n "$issue" ] && echo "#$issue" || echo "+")" \
-      "$title" "${labels:+  [$labels]}"
+    local closed=""
+    [ "$(grep -P "^\Q$key\E\t" "$PINNED" | cut -f3)" = CLOSED ] && closed="  (closed)"
+    printf '%s%s %s%s%s\n' "$indent" "$([ -n "$issue" ] && echo "#$issue" || echo "+")" \
+      "$title" "${labels:+  [$labels]}" "$closed"
   done <<<"$ROWS_TSV"
 }
 show_plan
@@ -292,7 +322,6 @@ if [ "$MODE" = apply ]; then
 fi
 
 # ---- create ------------------------------------------------------------------
-STATE="$(mktemp)"; trap 'rm -f "$STATE"' EXIT
 node_id() { gh api "repos/$REPO/issues/$1" -q .node_id; }
 
 if [ "$MODE" = apply ]; then
@@ -361,12 +390,23 @@ while IFS=$'\t' read -r key parent _lv title labels _a _m issue _f; do
   [ -z "$num" ] && [ -f "$STATE" ] && num="$(grep -P "^\Q$key\E\t" "$STATE" 2>/dev/null | cut -f2 || true)"
   if [ -z "$num" ]; then echo "  ✗ $title — no issue"; FAIL=1; continue; fi
 
-  info="$(gh issue view "$num" --repo "$REPO" --json number,labels,projectItems 2>/dev/null)" || {
+  info="$(gh issue view "$num" --repo "$REPO" --json number,title,state,labels,projectItems 2>/dev/null)" || {
     echo "  ✗ #$num unreadable"; FAIL=1; continue; }
+  # Set per node, so a node after a failure still reports its own ✓.
+  NODE_FAIL=0
 
+  # Without this, a pinned number pointing at another issue with the same
+  # labels and parent verified as a match.
+  gtitle="$(python3 -c 'import json,sys;print(" ".join(json.load(sys.stdin)["title"].replace("\t"," ").split("\n")).strip())' <<<"$info")"
+  [ "$gtitle" = "$title" ] || { echo "  ✗ #$num is titled '$gtitle', but the node says '$title'"; NODE_FAIL=1; }
+  closed=""
+  grep -q '"state":"CLOSED"' <<<"$info" && closed=" (closed)"
+
+  # Names are read from the JSON: a substring match would also hit the title.
+  have_labels="$(python3 -c 'import json,sys;print("\n".join(l["name"] for l in json.load(sys.stdin)["labels"]))' <<<"$info")"
   for l in $(tr ',' ' ' <<<"$labels"); do
     [ -z "$l" ] && continue
-    grep -q "\"$l\"" <<<"$info" || { echo "  ✗ #$num missing label $l"; FAIL=1; }
+    grep -qxF -- "$l" <<<"$have_labels" || { echo "  ✗ #$num missing label $l"; NODE_FAIL=1; }
   done
 
   if [ -n "$parent" ]; then
@@ -378,19 +418,19 @@ print(next((r['issue'] for r in d['rows'] if r['key']=='$parent'), ''))")"
     if [ -n "$pnum" ]; then
       kids="$(gh api graphql -f query="{repository(owner:\"${REPO%%/*}\",name:\"${REPO##*/}\"){issue(number:$pnum){subIssues(first:100){nodes{number}}}}}" \
               -q '.data.repository.issue.subIssues.nodes[].number' 2>/dev/null || true)"
-      grep -qx "$num" <<<"$kids" || { echo "  ✗ #$num not linked under #$pnum"; FAIL=1; }
+      grep -qx "$num" <<<"$kids" || { echo "  ✗ #$num not linked under #$pnum"; NODE_FAIL=1; }
     fi
   fi
 
   if [ -n "$PROJ_NUM" ]; then
     if grep -q '"projectItems":\[\]' <<<"$info"; then
-      echo "  ✗ #$num NOT on project board"; FAIL=1
+      echo "  ✗ #$num NOT on project board"; NODE_FAIL=1
     fi
   fi
-  if [ "$FAIL" -eq 0 ]; then
-    echo "  ✓ #$num $title"
+  if [ "$NODE_FAIL" -eq 0 ]; then
+    echo "  ✓ #$num $title$closed"
   else
-    true
+    FAIL=1
   fi
 done <<<"$ROWS_TSV"
 

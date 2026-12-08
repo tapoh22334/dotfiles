@@ -43,7 +43,15 @@ Do not put `type::` in `labels:` — it is refused, since nesting already decide
 it. Preflight also refuses a new Epic or Story with fewer than two children (a
 one-child Story is a Task) and a Task or Subtask that has children. Adopted nodes
 (`issue:`) skip the child-count check, because a manifest may list only the
-children being added.
+children being added. They do not skip the no-children rule for a Task or
+Subtask: a child under an adopted Subtask would be filed as a fourth level.
+
+Preflight also reads every adopted issue and refuses the run when its title on
+GitHub differs from the node's title. A wrong number would otherwise be moved
+under the node's parent on apply and still pass verify. If the issue was renamed
+on purpose, copy the new title into the node. Adopted issues that are closed are
+marked `(closed)` in the plan and in verify, and a new node planned under a
+closed adopted parent prints a warning.
 
 ## Fields
 
@@ -53,8 +61,8 @@ children being added.
 | `body` | all | Markdown. Use `\|` block scalars. Follow the level's template. |
 | `children` | all | Nested nodes, one level down. |
 | `key` | all | Stable id for cross-references. Auto-generated if omitted. |
-| `level` | child of an epic | `story` or `task`. Needed only for an adopted node listed without its children, whose level nesting cannot tell; without it, no type label is checked for that node. |
-| `issue` | all | An **existing** issue number. That node is not re-created — it is adopted and verified. This is how you retrofit a manifest onto tickets that already exist. |
+| `level` | child of an epic | `story` or `task`. Needed for an adopted node listed without its children, whose level nesting cannot tell. Without it, no type label is checked for that node, and a pinned Task under an Epic is not checked for `type::task`. |
+| `issue` | all | An **existing** issue number. That node is not re-created — it is adopted and verified. Its title must match the issue's title on GitHub. This is how you retrofit a manifest onto tickets that already exist. |
 | `labels` | all | A **list** (`[kind::bug]` or one `- item` per line), never a bare string. `kind::bug` / `kind::chore` / `idea` / `triage` go here. |
 | `assignees` | all | GitHub logins. |
 | `milestone` | all | Milestone title. |

@@ -1,0 +1,22 @@
+repo: tapoh22334/dotfiles
+project:
+  number: 4
+  owner: tapoh22334
+tasks:
+  - issue: 139
+    title: apply.sh が、番号の誤り・閉じた Issue・Task の子を検出するようにする
+    labels: [kind::bug]
+    body: |
+      ## やること
+      2026-12-07 に otodoke の manifest をレビューしたとき、github-tickets の `apply.sh` に次の不具合が見つかった。これらを直す。
+
+      - `issue:` の番号が別の Issue を指していても、`--verify` が一致と報告する。題名を照合しないためである。apply では、誤った番号の Issue が別の親の下へ移される
+      - 番号を書いた節には、「Task と Subtask は子を持たない」の検査が適用されない。references/manifest.md が除外しているのは子の数の下限だけである
+      - `--plan` と `--verify` が、閉じた Issue を開いた Issue と区別して表示しない。閉じた親の下に新しい子を置いても警告が表示されない
+      - 一度不一致を検出すると、`--verify` はそれより後の節で一致したものを表示しない
+
+      ## 完了条件
+      - [ ] 番号と題名が一致しない節で、preflight と `--verify` が失敗する
+      - [ ] 番号を書いた Task・Subtask の節に子があると、preflight が失敗する
+      - [ ] `--plan` と `--verify` が閉じた Issue に印を付け、閉じた親の下の新しい子に警告を表示する
+      - [ ] `--verify` が節ごとに一致・不一致を表示する
