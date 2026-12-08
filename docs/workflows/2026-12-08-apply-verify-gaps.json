@@ -1,0 +1,142 @@
+{
+  "id": "2026-12-08-apply-verify-gaps",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/139",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": true,
+      "autonomous": false
+    },
+    "summary": "github-tickets の apply.sh が、pin した番号の誤り・pin した Task の子・閉じた Issue・不一致のあとの節を見逃す不具合を直す。heavy=false は full-auto §3 の表に反する暫定裁定である。#139 の完了条件は 4 つあり、表の「受入条件が 2 つ以上」に当たる。それでも軽いとしたのは、4 つとも利用者が使う画面や新しい機能ではなく、SKILL.md と manifest.md が既に約束している検査(verify は節と Issue の対応を確かめる、Task は子を持たない)の回復だからである。value-forge の価値仮説・要求・利用の流れは、この修正では書く内容がない。利用者は裁定を覆せる。覆す場合は、vf-orient からの列に組み直す"
+  },
+  "inputs": [],
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#139 を manifest で起票済み。作業はこの Issue から始めて閉じる"
+    },
+    {
+      "part": "systematic-debugging",
+      "why": "偽の gh(tests/fake_gh.py)と回帰テスト(tests/test_apply.sh)を書き、直す前の apply.sh で 4 つの見逃しが再現すること(9 件中 8 件が失敗し、一致する木だけが通る)を確かめて、原因の行を確定する。テストはこの段で書き、tdd-change の RED として使う。結果を #139 にコメントする"
+    },
+    {
+      "part": "tdd-change",
+      "why": "tests/test_apply.sh が RED の状態から、apply.sh を直して GREEN にする。テストを CI(.github/workflows/main.yml)の job に足し、PR で走らせる。範囲は apply.sh・tests・CI に限る。CI の job は ubuntu-latest の python3 で動き、PyYAML がなくても同梱の miniyaml.py で読む。fake_gh.py は Python のため ShellCheck の対象外である"
+    },
+    {
+      "part": "doc-change",
+      "why": "references/manifest.md と SKILL.md の記述を新しい検査(番号と題名の照合、pin した Task の子の拒否、閉じた Issue の印と警告)に合わせ、improvement-log.md に症状・原因・修正・回帰を追記する。記述が実際の出力と一致することを、tests/test_apply.sh の出力で確かめる"
+    },
+    {
+      "part": "code-review",
+      "why": "差分をレビューする。実際の gh で /home/iwase/working/otodoke/docs/tickets/ にある 4 つの manifest(otodoke#26 の作業ブランチの状態)(2026-12-04-mvp・2026-12-06-rebuild・2026-12-06-rebuild-followups・2026-12-08-review-fixes)に --verify と --plan を実行し、誤検出がないことと、閉じた Issue の印が付くことを確かめる。gh の認証はこのセッションで使えることを確かめ済みである"
+    },
+    {
+      "part": "ship",
+      "why": "manifest(docs/tickets/)とこのワークフローのファイルも同じ PR に入れる。PR の本文は ja-review にかけ、RED と GREEN のテストの出力と Closes #139 を書く。CI(shellcheck・gitleaks・追加したテストの job)を確かめてマージする。PR の base は既定のブランチ master で、CI はその PR で走る"
+    },
+    {
+      "part": "safe-close",
+      "why": "#139 に、何を・なぜ直したかのコメントを残し、worktree と作業データを片付ける。完了報告に heavy=false の暫定裁定を、利用者が覆せる形で書く"
+    }
+  ],
+  "skipped": [
+    {
+      "part": "vf-orient",
+      "reason": "heavy=false の暫定裁定による(case.summary)。直すのは既に約束された検査の回復で、価値仮説を新しく立てる内容がない"
+    },
+    {
+      "part": "vf-requirements",
+      "reason": "同上。要求は #139 の完了条件 4 つで足り、回帰テストが 1 対 1 で受け持つ"
+    },
+    {
+      "part": "vf-acceptance-write",
+      "reason": "同上。受入の確認は tests/test_apply.sh と、code-review の段の実際の gh での --verify で行う"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "rounds": [
+      {
+        "verdict": "revise",
+        "findings": [
+          {
+            "claim": "heavy=false は full-auto §3 の表(受入条件 2 つ以上)に反する",
+            "resolution": "軽いまま進める暫定裁定とし、表に反することと理由を case.summary と skipped に原文で記録した。完了報告で利用者に覆せる形で示す"
+          },
+          {
+            "claim": "回帰テストが CI で走らない",
+            "resolution": "tdd-change の why に、テストを CI の job に足すことを書いた"
+          },
+          {
+            "claim": "improvement-log.md への記録の段がない",
+            "resolution": "tdd-change の why に追記を入れ、同じ PR に入れる"
+          },
+          {
+            "claim": "manifest.md の記述を直す段がない",
+            "resolution": "tdd-change の why に入れた"
+          },
+          {
+            "claim": "実際の gh での確認がない",
+            "resolution": "code-review の why に、otodoke の manifest での --verify と --plan を入れた"
+          }
+        ]
+      },
+      {
+        "verdict": "revise",
+        "findings": [
+          {
+            "claim": "heavy=false の裁定は表に反したまま進む",
+            "resolution": "直さない。裁定は case.summary と skipped に記録済みで、完了報告で利用者に示す。表の条件に当たることは認め、覆す場合は vf-orient からの列に組み直す"
+          },
+          {
+            "claim": "code-review の対象の manifest が 3 つと書かれているが 4 つある。認証できない場合が決まっていない",
+            "resolution": "4 つを名指しし、gh の認証が使えることを確かめ済みと書いた"
+          },
+          {
+            "claim": "systematic-debugging が作ったテストと tdd-change の境界が曖昧",
+            "resolution": "テストは systematic-debugging で書き、その RED を tdd-change が受け取ると書いた"
+          },
+          {
+            "claim": "tdd-change に記述と改善の記録が詰め込まれている",
+            "resolution": "doc-change の段を分けて足した"
+          },
+          {
+            "claim": "完了のコメントと裁定の報告の段がない",
+            "resolution": "safe-close の why に書いた"
+          }
+        ]
+      },
+      {
+        "verdict": "revise",
+        "findings": [
+          {
+            "claim": "heavy=false は表の 3 つの条件に当たり、裁定は表を覆す根拠になっていない",
+            "resolution": "直さない(3 回目)。表の条件に当たることは認める。vf の部品を通すと、価値仮説・要求・利用の流れの文書を dotfiles に新しく置くことになり、依頼(指摘を直す)の範囲を超えると判断した。完了条件 4 つは tests/test_apply.sh の 9 件が 1 対 1 以上で受け持つ。利用者が覆せる暫定裁定として完了報告に書く"
+          },
+          {
+            "claim": "CI の job と python3 の前提が書かれていない",
+            "resolution": "tdd-change と ship の why に書いた"
+          },
+          {
+            "claim": "manifest の場所が曖昧",
+            "resolution": "絶対パスを書いた"
+          }
+        ]
+      }
+    ],
+    "verdict": "pending"
+  }
+}

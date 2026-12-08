@@ -45,3 +45,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_VERSION: 8.30.1
           GITLEAKS_CONFIG: .gitleaks.toml
+
+  # github-tickets の apply.sh を、偽の gh で検査する(GitHub には接続しない)
+  github-tickets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: apply.sh の回帰テスト
+        run: bash config/claude/.claude/skills/github-tickets/tests/test_apply.sh
