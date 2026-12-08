@@ -29,6 +29,9 @@ description: Use when running research that splits into sub-questions, methods a
 | 結果と親への帰結 | result の本文 | 親の問いについて何を言え、何を言えないか |
 | 状態・出典 | frontmatter の status・sources | 状態の値は research-history に従う |
 
+問い・方法・腕に記号や短い呼び名(A0〜A4、方法 B の B1 など)を付けたら、同じコミットで履歴の `glossary.md` に 1 行で定義する
+(research-history の「用語集」)。審査役は木だけを読むため、定義のない記号は審査役にも所有者にも意味が伝わらない。`rh.py check` は用語集にない記号を違反にする。
+
 根の goal には、**打ち切りの条件と報告の形式**(期限、未達のときに何を報告するか)も書く。
 審査の指摘は、採否と理由を作業場の `review-log.md`(番号・節点・重大度・指摘・対応)に書く。指摘を受けて木を変えたときは、
 変えた理由を decision の節点に書き、`based_on` には指摘の対象の節点を書く。
