@@ -87,17 +87,42 @@ find_clone() {
   echo "$d"
 }
 
+# Issue の本文が書く「完了とする範囲」を出す。なければ空。書き方は次の 2 つを受け付ける。
+#   見出し:「## 完了とする範囲」の節(次の見出しまで)
+#   1 行 :「完了とする範囲:マージまで。…」(~/.claude/CLAUDE.md の例の書き方)
+issue_scope() {
+  gh issue view "$2" -R "$1" --json body -q .body 2>/dev/null | awk '
+    /^#+ / { on = ($0 ~ /^#+ 完了とする範囲[[:space:]]*$/); next }
+    on { print; next }
+    match($0, /完了とする範囲[[:space:]]*(:|：)/) { print substr($0, RSTART + RLENGTH) }
+  ' | sed '/^[[:space:]]*$/d'
+}
+
+# 起動時のコメントに書く、どこまで進めるか
+scope_note() {
+  if [ -n "$(issue_scope "$1" "$2")" ]; then echo "Issue の「完了とする範囲」まで進める。"; else echo "PR の作成まで進める。"; fi
+}
+
 write_prompt() {
-  local repo="$1" num="$2" wt="$3" branch="$4" origin="$5"
+  local repo="$1" num="$2" wt="$3" branch="$4" origin="$5" scope="${6:-}"
+  local goal="PR の作成と CI の確認まで" place="ここで作業し、ほかのディレクトリは変更しない。" merge="- マージはしない。利用者が PR を見て判断する。"
+  # Issue が完了とする範囲を書いていれば、それに従う(~/.claude/CLAUDE.md「セッションの種類と終わり方」)
+  if [ -n "$scope" ]; then
+    goal="Issue の「完了とする範囲」まで"
+    place="主にここで作業する。完了とする範囲がほかのリポジトリの変更を含むときは、そのリポジトリに別の worktree を作って作業する。"
+    merge="- 完了とする範囲(Issue の本文から引用):
+$(while IFS= read -r l; do printf '  > %s\n' "$l"; done <<<"$scope")
+  この範囲がマージを含むときは、CI(CI がなければローカルの試験と検査)の結果を確かめてから \`gh pr merge --delete-branch\` でマージする。main へのマージがリリース・デプロイ・ストアへの提出を起動するリポジトリでは、範囲にかかわらずマージせず、PR を示して止める。範囲にない操作(リリース・配布など)はしない。"
+  fi
   cat <<EOF
-/full-auto $repo#$num の Issue を、PR の作成と CI の確認まで進める。
+/full-auto $repo#$num の Issue を、$goal進める。
 
 このセッションは issue-session が起動した(ops#39)。利用者はこの Issue に auto-run を付けて実行を頼んでおり、いまは不在である。
 
-- 作業の場所:worktree $wt(ブランチ $branch、$origin)。ここで作業し、ほかのディレクトリは変更しない。
+- 作業の場所:worktree $wt(ブランチ $branch、$origin)。$place
 - 最初に \`gh issue view $num -R $repo --comments\` で本文とコメントを読み、完了条件を確かめる。
 - PR を作るまで進める。PR 本文に「Closes $repo#$num」を書く。CI の結果を見て、落ちていれば直す。
-- マージはしない。利用者が PR を見て判断する。
+$merge
 - 利用者にしか解決できない事項に当たったら、~/.claude/CLAUDE.md の手順で needs-human の Issue にし、そこで止める。
 - 終えるとき(PR を作った、または止めた)は、次の 2 つを必ず行う。
   1. Issue に結果をコメントする:PR の URL、または止めた理由と利用者にしてほしいこと。
@@ -156,7 +181,7 @@ cmd_start() {
     origin="$base の最新から作成済み"
   fi
 
-  write_prompt "$repo" "$num" "$wt" "$branch" "$origin" >"$dir/prompt.md"
+  write_prompt "$repo" "$num" "$wt" "$branch" "$origin" "$(issue_scope "$repo" "$num")" >"$dir/prompt.md"
 
   ensure_label "$repo" "$L_REQ" 1d76db "AI のセッションに実行を頼む(issue-session)"
   ensure_label "$repo" "$L_RUN" fbca04 "AI のセッションが作業中(issue-session)"
@@ -182,7 +207,7 @@ cmd_start() {
   START_OK=1
   # タイトルで一覧から見分けられるようにする(失敗しても作業には影響しない)
   "$TOWER" rename --session "$sid" "$name#$num - issue-session" >/dev/null 2>&1 || true
-  gh issue comment "$num" -R "$repo" --body "issue-session がセッションを起動した(nuc11、tower \`$sid\`、worktree \`$wt\`)。PR の作成まで進める。" >/dev/null || true
+  gh issue comment "$num" -R "$repo" --body "issue-session がセッションを起動した(nuc11、tower \`$sid\`、worktree \`$wt\`)。$(scope_note "$repo" "$num")" >/dev/null || true
   log "起動した:$repo#$num tower=$sid worktree=$wt"
 }
 
