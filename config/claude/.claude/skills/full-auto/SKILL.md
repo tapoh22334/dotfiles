@@ -27,7 +27,7 @@ Issue を作る前なら最初の返答)に置く。書いていない run は�
 | 工程 | 当たるか | 観測した証拠 | 使う経路(当たらないなら —) |
 |---|---|---|---|
 | 実装(重) | はい | 新しい画面(議論のグラフのページ)が増える | vf-pipeline |
-| 画面のレビュー | はい | 人が見るページを作る | usecase-review → product-design-reviewer |
+| 画面のレビュー | はい | 人が見るページを作る | design-lenses(企画の段)→ usecase-review → design-lenses(画面の段)→ product-design-reviewer |
 ...(§3 の全行)
 ```
 
@@ -72,7 +72,7 @@ Issue を作る前なら最初の返答)に置く。書いていない run は�
 | **設計判断の記録** | 案を比べて選んだ判断(構成・方式・画面の構成・見た目・品質の目標・作るか作らないか) | 対象のリポジトリの `research/history/` に research-history の decision(`scope: design`)として書き、`based_on` で根拠の result・claim を指す。依頼者が表明した価値は claim(`role: value`)として置き、指す |
 | **探索・検証** | 読むだけの調査が 3 ファイルを超える / 独立に走らせられる検証が 2 本以上 | fable-orchestrate: 探索は sonnet、統合は opus、判断だけ自分。同一ターンでまとめて fan-out |
 | **レビュー** | PR を作る前、毎回 | プロジェクトのレビューエージェント(CLAUDE.md が名指ししていればそれ)→ 指摘の CONFIRMED は直してから PR |
-| **画面のレビュー** | 人が見る画面(ダッシュボード・UI・ページ)を作る・大きく変えるとき | 作る前に usecase-review(パネル・機能ごとに「見て変わる行動」の証拠)、PR の前にスクリーンショットで product-design-reviewer。コードレビューはこの 2 つの代わりにならない。usecase-review の判定表はファイルか Issue のコメントに残す(思考の中だけの判定は実施していない扱い) |
+| **画面のレビュー** | 人が見る画面や作品(ダッシュボード・UI・ページ・作品ページ・常駐の表示・映像)を作る・大きく変えるとき | 作る前(企画と設計の段)に design-lenses(観点ごとのレビュアー。オーナーの原則を一般論より優先する)と usecase-review(パネル・機能ごとに「見て変わる行動」の証拠)、PR の前にスクリーンショットで design-lenses の画面の段と product-design-reviewer。オーナーが設計を指摘したら、作業を続ける前に design-lenses の owner-principles.md に追記する。コードレビューは、これらのレビューの代わりにならない。usecase-review の判定表はファイルか Issue のコメントに残す(思考の中だけの判定は実施していない扱い) |
 | **バックログの後始末** | 完了報告の前、毎回 | 作成・再利用した Issue が Project に載っているかを `apply.sh --verify`(または item-list)で確かめる。閉じるのは PR の `Closes #N` で。手で close しない |
 
 モデル階層が選べる環境では、上の探索は安い層・裁定は高い層に振る。
