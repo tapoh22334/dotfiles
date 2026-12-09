@@ -32,9 +32,22 @@ github-tickets スキルに従う。Backlog.md(`backlog/` ディレクトリ)は
 後者は履歴を追わない人が読む場所なので省略しない。
 
 文中で issue や PR の番号(`#16` など)を書くときは、末尾に URL を添える。
-例:#16(https://github.com/tapoh22334/desktop-pet/issues/16)。番号だけでは、
+例:#16(https://github.com/teasimulation/desktop-pet/issues/16)。番号だけでは、
 どのリポジトリのものかが読み手にわからず、開くのにも手間がかかるためである。
 返答・報告・issue や PR の本文・コメントのどれにも適用する。
+
+## 非公開リポジトリは Organization「teasimulation」に置く
+
+非公開リポジトリは、個人アカウント(tapoh22334)ではなく Organization の teasimulation に作る。
+公開リポジトリは個人アカウントに作る。
+
+非公開リポジトリの GitHub Actions は、GitHub のランナー(`ubuntu-latest` など)ではなく、
+teasimulation のセルフホストのランナーで実行する。GitHub のランナーで実行すると、無料枠の月 2,000 分を
+使い切り、月末まで CI を実行できなくなるためである。ランナーの指定のしかたは compute の手順書にある。
+経緯は compute#47(https://github.com/teasimulation/compute/issues/47)にある。
+
+公開リポジトリでは、セルフホストのランナーを使わない。フォークからの PR が、家庭内のマシンで
+コードを実行できるためである。
 
 ## AI では解決できない事項は issue で利用者に渡す
 
