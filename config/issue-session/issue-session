@@ -6,7 +6,8 @@
 #   issue-session gc [--dry-run]         PR がマージされたか閉じられた Issue の worktree とセッションを削除する
 #   issue-session status                 起動したセッションの一覧
 #
-# <repo> は owner を省くと tapoh22334 のリポジトリを指す(例:ops#39)。
+# <repo> は owner を省くと tapoh22334 のリポジトリを指す(例:ops#39)。移したリポジトリは GitHub の転送で
+# 移した先の名前になる。状態の置き場がずれないよう、リポジトリ名は GitHub が返す正式な名前にそろえる。
 #
 # ラベルの意味(ops#39)
 #   auto-run      利用者が実行を頼んだ。受け箱で見出しの末尾に「[auto-run]」を付けた項目にも付く
@@ -18,6 +19,8 @@
 set -euo pipefail
 
 OWNER="${ISSUE_SESSION_OWNER:-tapoh22334}"
+# auto-run を探す所有者。非公開リポジトリは Organization の teasimulation に移した(compute#47)
+SEARCH_OWNERS="${ISSUE_SESSION_SEARCH_OWNERS:-tapoh22334 teasimulation}"
 MAX="${ISSUE_SESSION_MAX:-3}"
 STATE_DIR="${ISSUE_SESSION_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/issue-session}"
 WORK_ROOT="${ISSUE_SESSION_WORK_ROOT:-$HOME/working}"
@@ -36,6 +39,7 @@ parse_ref() {
   [[ "$ref" =~ ^([A-Za-z0-9_.-]+/)?([A-Za-z0-9_.-]+)#([0-9]+)$ ]] || die "Issue の指定が読めない: $ref(例:ops#39)"
   repo="${BASH_REMATCH[1]:-$OWNER/}${BASH_REMATCH[2]}"
   num="${BASH_REMATCH[3]}"
+  repo=$(gh repo view "$repo" --json nameWithOwner -q .nameWithOwner) || die "リポジトリが見つからない: $repo"
   printf '%s %s\n' "$repo" "$num"
 }
 
@@ -217,7 +221,9 @@ cmd_tick() {
   cmd_gc "$dry"
   running=$(running_count) || die "稼働中のセッションを数えられない(gh の失敗)"
   free=$((MAX - running))
-  found=$(gh search issues --owner "$OWNER" --label "$L_REQ" --state open --limit 50 \
+  local owner_args=() o
+  for o in $SEARCH_OWNERS; do owner_args+=(--owner "$o"); done
+  found=$(gh search issues "${owner_args[@]}" --label "$L_REQ" --state open --limit 50 \
             --json repository,number -q '.[] | "\(.repository.nameWithOwner) \(.number)"') ||
     die "auto-run の Issue を検索できない"
   while read -r repo num; do

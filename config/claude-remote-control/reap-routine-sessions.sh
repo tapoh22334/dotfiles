@@ -28,7 +28,7 @@ default_marker="You're running as a scheduled routine."
 marker="${REAP_MARKER:-$default_marker}"
 max_age="${REAP_MAX_AGE:-7200}"
 warn_at="${REAP_WARN_AT:-24}"
-notify_url="${REAP_NOTIFY_URL:-https://github.com/tapoh22334/ops/issues/41}"
+notify_url="${REAP_NOTIFY_URL:-https://github.com/teasimulation/ops/issues/41}"
 stamp="${XDG_STATE_HOME:-$HOME/.local/state}/reap-routine-sessions/notified"
 
 # プロセス $1 の引数から、オプション $2 の値を返す(「--opt value」と「--opt=value」の両方)。
