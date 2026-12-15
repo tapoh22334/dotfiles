@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Compare this week's Claude Code usage with an even pace through the 7-day window.
+#   claude-pace            print "used 45% / pace 30% (+15)" and exit 0
+#   claude-pace --check    exit 1 when usage is ahead of pace by more than CLAUDE_PACE_MARGIN points
+#                          (default 15) or at CLAUDE_PACE_MAX percent or more (default 90), else 0
+#
+# Automated launchers (issue-session tick, research-team tick.sh) call --check before starting a new
+# Claude run, so that a week that is already running hot does not get more unattended work. The limit
+# was hit two weeks running in Dec 2026; the second time it ran out in 2.5 days (teasimulation/ops#66).
+# Interactive sessions run it before starting a large fan-out of subagents or a workflow.
+#
+# The numbers come from the statusline's snapshot (proactive-work's usage-snapshot.sh writes
+# ~/.local/state/claude-usage/latest.json). It updates only while an interactive session is open, so
+# no snapshot, a snapshot older than CLAUDE_PACE_STALE seconds (default 6h), or a window that has
+# already reset all count as "unknown", and --check passes: a missing number should not stop work.
+set -uo pipefail
+SNAP="${CLAUDE_USAGE_SNAPSHOT:-$HOME/.local/state/claude-usage/latest.json}"
+MARGIN="${CLAUDE_PACE_MARGIN:-15}"; MAX="${CLAUDE_PACE_MAX:-90}"; STALE="${CLAUDE_PACE_STALE:-21600}"
+check=0; [ "${1:-}" = --check ] && check=1
+
+used=; resets=; ts=
+IFS=$'\t' read -r used resets ts < <(jq -r '[(.seven_day.used_percentage // "" | tostring),
+  (.seven_day.resets_at // "" | tostring), (.ts // "" | tostring)] | @tsv' "$SNAP" 2>/dev/null) || true
+now=$(date +%s)
+used=${used%.*}; resets=${resets%.*}; ts=${ts%.*}
+if [ -z "$used" ] || [ -z "$resets" ] || [ -z "$ts" ] || [ $((now - ts)) -gt "$STALE" ] || [ "$resets" -le "$now" ]; then
+  echo "claude-pace: weekly usage unknown (no recent snapshot in $SNAP)"
+  exit 0
+fi
+pace=$(( (7 * 86400 - (resets - now)) * 100 / (7 * 86400) ))
+ahead=$((used - pace))
+sign=; [ "$ahead" -ge 0 ] && sign=+
+echo "claude-pace: used ${used}% / pace ${pace}% (${sign}${ahead}), resets $(date -d "@$resets" '+%m/%d %H:%M')"
+if [ "$check" -eq 1 ] && { [ "$ahead" -gt "$MARGIN" ] || [ "$used" -ge "$MAX" ]; }; then
+  echo "claude-pace: over (more than ${MARGIN} points ahead of pace, or at ${MAX}% or more)" >&2
+  exit 1
+fi
+exit 0
