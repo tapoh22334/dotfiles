@@ -221,13 +221,6 @@ cmd_tick() {
   cmd_gc "$dry"
   running=$(running_count) || die "稼働中のセッションを数えられない(gh の失敗)"
   free=$((MAX - running))
-  # 週の利用上限の消費がペースを大きく超えている間は、新しいセッションを起動しない。上限に 2 週続けて到達し、
-  # 2 週目は 2.5 日で使い切った(teasimulation/ops#66)。消費率が読めないときは起動する(claude-pace の冒頭)
-  local pace
-  if command -v claude-pace >/dev/null && ! pace=$(claude-pace --check 2>&1); then
-    log "起動を見送る:週の消費がペースを超えている(${pace//$'\n'/ })"
-    free=0
-  fi
   local owner_args=() o
   for o in $SEARCH_OWNERS; do owner_args+=(--owner "$o"); done
   found=$(gh search issues "${owner_args[@]}" --label "$L_REQ" --state open --limit 50 \
