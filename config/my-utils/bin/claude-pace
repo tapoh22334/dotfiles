@@ -4,11 +4,10 @@
 #   claude-pace --check    exit 1 when usage is ahead of pace by more than CLAUDE_PACE_MARGIN points
 #                          (default 15) or at CLAUDE_PACE_MAX percent or more (default 90), else 0
 #
-# Automated launchers (issue-session tick, research-team tick.sh) call --check before starting a new
-# Claude run, so that a week that is already running hot does not get more unattended work. The limit
-# was hit two weeks running in Dec 2026; the second time it ran out in 2.5 days (teasimulation/ops#66).
-# Interactive sessions run it before starting a large fan-out of subagents or a workflow.
-#
+# A manual check: nothing calls --check automatically. Launchers and sessions used to stop on it
+# (teasimulation/ops#66); the owner decided that usage should be reported, not gated, so those
+# calls were removed (teasimulation/ops follow-up). The monitoring board still alerts on pace.
+
 # The numbers come from the statusline's snapshot (proactive-work's usage-snapshot.sh writes
 # ~/.local/state/claude-usage/latest.json). It updates only while an interactive session is open, so
 # no snapshot, a snapshot older than CLAUDE_PACE_STALE seconds (default 6h), or a window that has
