@@ -47,6 +47,12 @@ Claude skills
 フック・フィルタの登録とパーミッションの修正は `setup.sh` が
 `scripts/setup-secret-guard.sh` を呼び出して実行する。clone しただけではフックが有効にならない。
 
+フィルタは、主の作業ツリーにある `scripts/claude-env-filter.sh` の絶対パスで登録する。相対パスで登録すると、
+`git worktree add` の checkout でフィルタが見つからず、worktree を作れない
+(dotfiles#157(https://github.com/tapoh22334/dotfiles/issues/157))。相対パスで登録したマシンでは、
+`scripts/setup-secret-guard.sh` を再び実行すると、絶対パスに置き換わる。主の作業ツリーを別の場所へ移したときも、再び実行する。
+移したまま実行しないと、checkout が `external filter ... smudge failed 127` で失敗する。
+
 運用上の注意:
 
 - clean フィルタは手元の `settings.json` を変えない。`environment` は手元に残り、

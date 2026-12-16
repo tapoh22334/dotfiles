@@ -8,8 +8,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 git config core.hooksPath .githooks
-git config filter.strip-claude-env.clean 'scripts/claude-env-filter.sh clean'
-git config filter.strip-claude-env.smudge 'scripts/claude-env-filter.sh smudge'
+# フィルタは主の作業ツリーの絶対パスで登録する。相対パスにすると、git worktree add の
+# checkout で settings.json が scripts/ より先に書き出され、フィルタが見つからずに失敗する。
+# worktree の中で実行しても、git worktree list の先頭は主の作業ツリーを指す。
+main_tree=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+filter="$main_tree/scripts/claude-env-filter.sh"
+git config filter.strip-claude-env.clean "\"$filter\" clean"
+git config filter.strip-claude-env.smudge "\"$filter\" smudge"
 # jq がないときにフィルタを素通りさせず、コミットを失敗させる
 git config filter.strip-claude-env.required true
 
