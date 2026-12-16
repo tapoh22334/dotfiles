@@ -1,0 +1,103 @@
+{
+  "id": "2026-12-16-worktree-smudge-filter",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/157",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": true,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "dotfiles#157 の「git worktree add が smudge filter の相対パスで失敗する」を直す。観測:scripts/setup-secret-guard.sh の 11・12 行が filter.strip-claude-env の clean・smudge を 'scripts/claude-env-filter.sh …' の相対パスで登録する。一時的な clone で同じ設定を入れて git worktree add を実行すると、'scripts/claude-env-filter.sh: not found' で exit 128 になり再現した(checkout で config/ の settings.json が scripts/ より先に書き出されるため)。heavy は false:触る本番ファイルは setup-secret-guard.sh の 1 か所と README の注記、新しい振る舞い・画面・コマンドはなく、受入条件は 1 つ(登録後に worktree を作れる)。CI の job を 1 つ足すが、検査の追加である。installed は false:スクリプトは setup.sh から実行するもので、マージだけで次のセッションに効くものではなく、Issue の完了とする範囲は『PR のマージまで。ほかのマシンへの配布はしない』である。CLAUDE.md が名指しするレビューエージェントはこの repo になく、code-review は code-practice-reviewer を使う。"
+  },
+  "inputs": [
+    "request"
+  ],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "既存の dotfiles#157 を使う(issue-session が起動した Issue)。着手のコメントと委譲表を Issue に書く。作業は worktree /home/iwase/working/dotfiles-issue157 の枝 issue/157 で進める"
+    },
+    {
+      "part": "systematic-debugging",
+      "why": "一時的な clone で setup-secret-guard.sh と同じ設定を入れ、git worktree add の失敗を再現し、原因(相対パスのフィルタが checkout の途中で見つからない)を確かめる"
+    },
+    {
+      "part": "tdd-change",
+      "why": "再現の手順を scripts/tests/test_setup_secret_guard.sh の RED にし、フィルタを主の作業ツリーの絶対パスで登録するよう直して GREEN にする。worktree の中で再登録した場合と、worktree の中の clean も検査する。CI に job を足す。README に登録済みのマシンでの直し方を書く"
+    },
+    {
+      "part": "code-review",
+      "why": "code-practice-reviewer に差分を見せ、パスの求め方(git worktree list の先頭)・引用符・CI の job が正しいかを PR の前に確かめる"
+    },
+    {
+      "part": "ship",
+      "why": "PR を作り(Closes tapoh22334/dotfiles#157)、CI(ShellCheck・gitleaks・新しい secret-guard の job)が通ってから gh pr merge --delete-branch でマージする。完了とする範囲はマージまでで、ほかのマシンへの配布はしない。worktree の中でローカルの枝を消せずに失敗したら、gh pr view でマージとリモートの枝の削除を確かめる"
+    },
+    {
+      "part": "safe-close",
+      "why": "Issue に結果をコメントし、auto-run・auto-running のラベルを外し、提案箱と議論のグラフの判定をして終える。worktree は issue-session gc が削除する"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション",
+    "note": "上限に達したら、続ける・打ち切る・委ねるを決めて owner_decisions に書く(vf-compose の「工程の責任者」)"
+  },
+  "loops": [
+    {
+      "name": "systematic-debugging",
+      "parts": [
+        "systematic-debugging"
+      ],
+      "what": "原因の仮説を立てて確かめることを繰り返す",
+      "max": 3,
+      "count": 1,
+      "done": true
+    },
+    {
+      "name": "code-review",
+      "parts": [
+        "code-review"
+      ],
+      "what": "PR の前のレビューと修正を繰り返す。1 回目(code-practice-reviewer):high の指摘なし。採った指摘は、試験の前提の確認(jq・GIT_CONFIG_NOSYSTEM)と、主の作業ツリーを移したときの症状を README に書くこと。採らなかった指摘は、スクリプトを作業ツリーの外に置くこと(主の作業ツリーは master にあり、スクリプトを常に持つため)と、引用符・bare repo の端の場合(dotfiles の clone では起きないため)",
+      "max": 2,
+      "count": 1,
+      "done": true
+    }
+  ],
+  "owner_decisions": [],
+  "premises": [],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "ship の why が、worktree の中からの gh pr merge --delete-branch でローカルの枝の削除が失敗しうることに触れていない",
+            "severity": "note",
+            "resolution": "ship の why に、失敗したら gh pr view でマージと枝の削除を確かめると書いた"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass"
+  }
+}
