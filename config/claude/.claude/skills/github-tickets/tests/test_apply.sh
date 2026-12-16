@@ -199,6 +199,13 @@ fi
 check "the pinned manifest verifies" 0 "verified: manifest matches GitHub" "no issue|found by title" --verify "$NEW"
 check "a rerun adopts the pinned tree instead of filing it again" 0 "#22 \(existing\) 新しい Story" "" "$NEW"
 
+# Right after an add, GitHub's filtered item list does not show the new item yet.
+python3 -c 'import json,sys;d=json.load(open(sys.argv[1]));d["board_lag"]=True;print(json.dumps(d,ensure_ascii=False))' "$WORK/base.json" >"$FAKE_GH_DATA"
+LAG="$(manifest lag '
+tasks:
+  - title: 追加の直後の Task')"
+check "verify right after apply trusts the add it just made" 0 "verified: manifest matches GitHub" "NOT on project board" "$LAG"
+
 # A label with a space is one label.
 fresh '{"labels": ["type::task", "help wanted"], "issues": {"40": {"title": "空白のラベル", "state": "OPEN", "labels": ["type::task", "help wanted"]}}}'
 SPACE="$(manifest space '

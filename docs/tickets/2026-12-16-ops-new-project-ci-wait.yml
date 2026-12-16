@@ -7,11 +7,12 @@ epics:
   - issue: 79
     title: 並行するセッションが GitHub の API の上限で止まらずに、Issue の登録・報告の公開・CI の確認を続けられるようにする
     children:
-      - title: ops の scripts/new-project が、GraphQL を使わずに CI を待つ
+      - issue: 90
+        title: ops の scripts/new-project が、GraphQL を使わずに CI を待つ
         level: task
         body: |
           ## やること
-          scripts/new-project は、CI を `gh pr checks` で待つ(76 行目の `timeout "$CI_TIMEOUT" gh pr checks "$pr" -R "$r" --watch --fail-fast` と、71・77 行目)。`gh pr checks` は GraphQL を呼び続け、全セッションが共有する GraphQL の上限を使う。待ち方を、dotfiles の `gh-ci-wait` か、REST の check-runs を 60 秒以上の間隔で読む形にする。
+          scripts/new-project は、CI を `gh pr checks` で待つ(76 行目の `timeout "$CI_TIMEOUT" gh pr checks "$pr" -R "$r" --watch --fail-fast` と、71・77 行目)。`gh pr checks` は GraphQL を呼び続け、全セッションが共有する GraphQL の上限を使う。待ち方を、dotfiles の `gh-ci-wait` か、REST の check-runs を 60 秒以上の間隔で取得する形にする。
 
           dotfiles#156(https://github.com/tapoh22334/dotfiles/issues/156)から、この範囲を移した。待ち方の規則はグローバルの CLAUDE.md の「CI の結果を見てからマージする」の項にある。
 

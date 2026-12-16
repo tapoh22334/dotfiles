@@ -70,6 +70,8 @@ for i in json.load(sys.stdin):
 
 # The REST path of a board depends on whether its owner is a user or an org.
 PROJ_BASE=
+# Issues this run put on the board (or found there already), one per line.
+ON_BOARD=""
 resolve_project() {
   local owner="$PROJ_OWNER" kind
   if [ -z "$owner" ] || [ "$owner" = "@me" ]; then owner="$(api user | jget 'print(d["login"])')" || return 1; fi
@@ -459,9 +461,9 @@ print(json.dumps(d,ensure_ascii=False))' "$title" "$body" "$labels" "$assignees"
       iid="$(api "repos/$REPO/issues/$num" | jget 'print(d["id"])')" || {
         limit_stop; echo "  ✗ board add failed #$num: it cannot be read" >&2; continue; }
       if out="$(api -X POST "$PROJ_BASE/items" --input "{\"type\":\"Issue\",\"id\":$iid}")"; then
-        echo "  board += #$num"
+        echo "  board += #$num"; ON_BOARD="$ON_BOARD$num"$'\n'
       elif grep -qi "already exists" <<<"$out"; then
-        echo "  board += #$num (already)"
+        echo "  board += #$num (already)"; ON_BOARD="$ON_BOARD$num"$'\n'
       else
         limit_stop
         echo "  ✗ board add failed #$num" >&2
@@ -488,6 +490,13 @@ for i in json.load(sys.stdin):
     if c.get("repository_url","").lower().endswith("/repos/"+repo):
         print(str(c["number"])+chr(9)+("archived" if i.get("archived_at") else "active"))' "$CANON_REPO")"; then
     BOARD_OK=1
+    # The item list is filtered through search, which lags a few seconds behind
+    # an add: a verify right after apply once reported the issue it had just
+    # added as missing. What this run added is on the board. These lines go
+    # last, so an archived entry from the list still wins.
+    while IFS= read -r n; do
+      [ -n "$n" ] && BOARD="$BOARD"$'\n'"$n"$'\t'active
+    done <<<"$ON_BOARD"
   else
     limit_stop
     echo "  ✗ cannot read project #$PROJ_NUM — board membership not checked"; FAIL=1
@@ -560,7 +569,7 @@ print(next((r['issue'] for r in d['rows'] if r['key']=='$parent'), ''))")"
   fi
 
   if [ -n "$PROJ_NUM" ] && [ "$BOARD_OK" -eq 1 ]; then
-    case "$(grep -P "^$num\t" <<<"$BOARD" | cut -f2)" in
+    case "$(grep -P "^$num\t" <<<"$BOARD" | cut -f2 | head -1)" in
       active) ;;
       archived) echo "  ✗ #$num is archived on the project board"; NODE_FAIL=1 ;;
       *) echo "  ✗ #$num NOT on project board"; NODE_FAIL=1 ;;

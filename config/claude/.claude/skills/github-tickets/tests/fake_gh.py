@@ -116,7 +116,7 @@ if len(parts) >= 4 and parts[0] in ("users", "orgs") and parts[2] == "projectsV2
     if parts[4:] == ["items"] and method == "GET":
         items = [{"content": {"number": int(n), "repository_url": f"https://api.github.com/repos/{REPO}"},
                   "archived_at": "2026-01-01T00:00:00Z" if i.get("archived") else None}
-                 for n, i in issues.items() if i.get("board", True) and not i.get("pr")]
+                 for n, i in issues.items() if i.get("board", True) is True and not i.get("pr")]
         items += [{"content": {"number": num, "repository_url": f"https://api.github.com/repos/{r}"},
                    "archived_at": None} for r, num in data.get("other_board", [])]
         want = q.get("q", "")
@@ -129,7 +129,9 @@ if len(parts) >= 4 and parts[0] in ("users", "orgs") and parts[2] == "projectsV2
             reply(404, {"message": "Not Found"})
         if issues[n].get("board", True):
             reply(422, {"message": "Validation Failed", "errors": [{"message": "Content already exists in this project"}]})
-        issues[n]["board"] = True
+        # "board_lag": the item list (filtered through search) does not show a
+        # new item yet, as on GitHub right after an add.
+        issues[n]["board"] = "lag" if data.get("board_lag") else True
         save()
         reply(201, {"id": 1})
 if len(parts) >= 3 and parts[0] == "repos":
