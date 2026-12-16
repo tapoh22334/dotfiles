@@ -231,3 +231,10 @@
 - **原因**: verify は Issue の題名と状態を取得せず、manifest 側の題名を表示していた。preflight の題名の照合は pin していない節だけを対象にしていた。Task と Subtask が子を持たない規則は、子の数の下限と同じ `if not n.get("issue")` の中にあった。✓ の表示は、節ごとではなく実行全体の FAIL を参照していた。
 - **修正**: preflight で pin した番号ごとに題名と状態を取得し、題名が違えば失敗にする。状態は plan と verify で `(closed)` として示す。閉じた親の下の新しい節には警告を出す。子を持たない規則を pin した節にも適用する。verify は節ごとの NODE_FAIL で ✓ を判定し、題名も照合する。
 - **回帰**: `tests/test_apply.sh` を追加した(模擬の gh `tests/fake_gh.py` を使い、GitHub に接続しない)。直す前は 9 件中 8 件が失敗し、直した後は 9 件とも成功する。レビューで、題名に含まれる文字列をラベルと数える誤りが見つかったため、ラベルを JSON の一覧から読むように直し、その検査を 10 件目として加えた。CI の job に加えた。実際の gh で otodoke の 4 つの manifest に `--verify` を実行し、誤検出がないことを確かめた。
+
+## 2026-12-16 — Organization の Issue を「NOT on project board」と誤判定し、上限を番号の誤りと表示した(dotfiles#153)
+
+- **実物**: 提案箱に 15 件ほどの再発がある(apply-verify-board-org-false-negative-f80a ほか)。直す前の apply.sh で teasimulation/ops#79〜#81 の manifest を `--verify` すると、3 件とも「NOT on project board」になった。REST の Project の項目には 3 件があった。GraphQL の上限の間は、preflight が「#43 cannot be read — check the number」「project #4 not reachable」と出した。セッションは番号の誤りや認証を調べ直した(apply-preflight-rate-limit-misread-296e)。閉じたあとの `--verify` は、番号のない節を「no issue」とした(apply-verify-closed-unpinned-c763、dotfiles#69)。
+- **原因**: ボードの判定に Issue の側の projectItems を使っていた。この欄は、Organization の Issue がユーザーの Project に載っているときに空を返す。上限の判定は、gh の失敗をすべて番号の誤りや到達できない Project と読んでいた。gh の issue・project のサブコマンドは GraphQL を使う。その上限は全セッションで共有される。作った番号は 1 回の実行の間しか残らなかった。
+- **修正**: 呼び出しをすべて REST にし、`scripts/ghapi.py` に集めた。ボードは Project の側の項目を q=repo で 1 回読む。親は子の parent_issue_url で確かめる。上限は応答のヘッダーと本文で判定する。300 秒以内に解除されるなら、3 回まで待ち、再試行する。それより先なら、解除される時刻を表示し、終了コード 75 で止まる。作った番号はその都度 `scripts/pin.py` で manifest に書き戻す。番号のない節は、閉じた Issue を含めて題で探す。
+- **回帰**: 偽の gh(`tests/fake_gh.py`)を REST だけに答える形に書き直した。GraphQL と gh の issue・project のサブコマンドは終了コード 2 で拒むため、GraphQL に戻った変更ではテストが失敗する。テストは 10 件から 23 件にした(Organization のボード、別のリポジトリの同じ番号、アーカイブ、移管、上限の 4 件、題での検索、apply から書き戻しと再実行まで)。実際の gh で teasimulation/ops の manifest に `--verify` を実行し、3 件とも ✓ になった。

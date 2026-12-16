@@ -61,3 +61,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: apply.sh の回帰テスト
         run: bash config/claude/.claude/skills/github-tickets/tests/test_apply.sh
+      - name: gh-ci-wait の回帰テスト
+        run: bash config/my-utils/tests/test_gh_ci_wait.sh

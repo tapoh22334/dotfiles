@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Wait for a pull request's CI through the REST API, and exit with its result.
+
+  gh-ci-wait [-R OWNER/REPO] [--sha SHA] [--interval SEC] [--timeout SEC] [--no-checks-grace SEC] PR
+
+Why: sessions waited with "gh pr checks --watch --interval 15", which polls
+GraphQL. Several sessions doing that at once used up the account's GraphQL
+limit, which every other session and tool shares, and Issue filing and
+report publishing stopped for an hour (dotfiles#156). This polls REST
+(pulls, check-runs, commit statuses), whose limit is separate and reported in
+response headers, and never more often than once a minute.
+
+Done means the global CLAUDE.md's condition: the PR's latest commit has at
+least one check, and every check passed or was skipped. Check runs that end
+success, neutral or skipped count as passed; commit statuses must be success.
+Two guards keep an early answer from passing as done: right after a push the
+PR may still name the old commit, so --sha SHA (e.g. $(git rev-parse HEAD))
+waits until the PR's head is that commit; and when one workflow finishes
+before another has registered its checks, the result counts only after the
+same set of checks is seen on two reads in a row.
+
+Exit codes:
+  0    every check passed (at least one check)
+  1    a check failed, was cancelled, or timed out
+  2    usage error, or the PR is closed or not found
+  3    no checks appeared within --no-checks-grace (paths filters, a conflict
+       that keeps workflows from starting, or CI not set up)
+  75   a rate limit that does not lift before --timeout
+  124  --timeout passed while checks were still pending
+"""
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+
+MIN_INTERVAL = 60
+PASSED_RUN = {"success", "neutral", "skipped"}
+
+clock = time.time
+nap = time.sleep
+if os.environ.get("GH_CI_WAIT_FAKE_CLOCK") == "1":
+    # Tests: sleeping advances a counter instead of real time.
+    _now = [1_000_000.0]
+    clock = lambda: _now[0]  # noqa: E731
+
+    def nap(s):
+        _now[0] += s
+
+
+class RateLimited(Exception):
+    def __init__(self, wait):
+        self.wait = wait
+
+
+class Transient(Exception):
+    """A 5xx answer or no answer at all (network, DNS): worth retrying."""
+
+
+def api(path):
+    p = subprocess.run(["gh", "api", "-i", path], capture_output=True, text=True)
+    text = p.stdout.replace("\r", "")
+    head, _, body = text.partition("\n\n")
+    m = re.match(r"HTTP/\S+\s+(\d+)", head)
+    status = int(m.group(1)) if m else None
+    headers = {}
+    for line in head.split("\n")[1:]:
+        k, _, v = line.partition(":")
+        headers[k.strip().lower()] = v.strip()
+    if p.returncode == 0 and status and status < 400:
+        return json.loads(body or "null")
+    low = (body + p.stderr).lower()
+    if status in (403, 429) and ("rate limit" in low or headers.get("x-ratelimit-remaining") == "0"
+                                 or "retry-after" in headers):
+        if headers.get("retry-after", "").isdigit():
+            raise RateLimited(int(headers["retry-after"]))
+        reset = headers.get("x-ratelimit-reset", "")
+        raise RateLimited(max(0, int(reset) - int(time.time())) if reset.isdigit() else 60)
+    if status is None or status >= 500:
+        raise Transient(f"{path}: HTTP {status} {p.stderr.strip()}")
+    raise RuntimeError(f"{path}: HTTP {status} {p.stderr.strip()}")
+
+
+def repo_from_git():
+    p = subprocess.run(["git", "remote", "get-url", "origin"], capture_output=True, text=True)
+    m = re.search(r"[:/]([^/:]+/[^/]+?)(\.git)?$", p.stdout.strip())
+    return m.group(1) if m else None
+
+
+def snapshot(repo, pr):
+    """(state, sha, checks) where checks is a list of (name, done, passed)."""
+    pull = api(f"repos/{repo}/pulls/{pr}")
+    sha = pull["head"]["sha"]
+    if pull["state"] != "open" and not pull.get("merged_at"):
+        return "closed", sha, []
+    state = "merged" if pull.get("merged_at") else "open"
+    checks = []
+    page = 1
+    while True:
+        runs = api(f"repos/{repo}/commits/{sha}/check-runs?per_page=100&page={page}")
+        for r in runs.get("check_runs", []):
+            done = r["status"] == "completed"
+            checks.append((r["name"], done, done and r.get("conclusion") in PASSED_RUN, r.get("conclusion")))
+        if len(runs.get("check_runs", [])) < 100:
+            break
+        page += 1
+    for s in api(f"repos/{repo}/commits/{sha}/status?per_page=100").get("statuses", []):
+        done = s["state"] != "pending"
+        checks.append((s["context"], done, s["state"] == "success", s["state"]))
+    return state, sha, checks
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("pr", help="PR number or URL")
+    ap.add_argument("-R", "--repo")
+    ap.add_argument("--sha", help="wait until the PR's head is this commit (use right after a push)")
+    ap.add_argument("--interval", type=int, default=MIN_INTERVAL)
+    ap.add_argument("--timeout", type=int, default=3600)
+    ap.add_argument("--no-checks-grace", type=int, default=600)
+    a = ap.parse_args()
+
+    m = re.search(r"github\.com/([^/]+/[^/]+)/pull/(\d+)", a.pr)
+    repo, pr = (m.group(1), m.group(2)) if m else (a.repo or repo_from_git(), a.pr)
+    if not repo or not pr.isdigit():
+        print("gh-ci-wait: give a PR number with -R OWNER/REPO, or a PR URL", file=sys.stderr)
+        return 2
+    interval = a.interval
+    if interval < MIN_INTERVAL:
+        # Ten sessions at 60 s use about 1,800 of the 5,000 REST calls an hour.
+        print(f"gh-ci-wait: --interval {interval} raised to the minimum {MIN_INTERVAL}s", file=sys.stderr)
+        interval = MIN_INTERVAL
+
+    start = clock()
+    last = None
+    seen = None
+    transient = 0
+    while True:
+        elapsed = clock() - start
+        try:
+            state, sha, checks = snapshot(repo, pr)
+            transient = 0
+        except RateLimited as e:
+            if elapsed + e.wait > a.timeout:
+                print(f"✗ GitHub API rate limit; lifts in {round(e.wait / 60)} min, after --timeout", file=sys.stderr)
+                return 75
+            print(f"· rate limited; waiting {e.wait + 1}s", file=sys.stderr)
+            nap(e.wait + 1)
+            continue
+        except Transient as e:
+            transient += 1
+            if transient > 3 or elapsed + interval > a.timeout:
+                print(f"gh-ci-wait: GitHub did not answer: {e}", file=sys.stderr)
+                return 2
+            print(f"· GitHub did not answer ({transient}/3); retrying", file=sys.stderr)
+            nap(interval)
+            continue
+        except RuntimeError as e:
+            print(f"gh-ci-wait: {e}", file=sys.stderr)
+            return 2
+        if state == "closed":
+            print(f"gh-ci-wait: {repo}#{pr} is closed without merging", file=sys.stderr)
+            return 2
+        if a.sha and not sha.startswith(a.sha):
+            # The PR still names an older commit; its checks say nothing about this one.
+            checks = [("head is " + sha[:7] + ", waiting for " + a.sha[:7], False, False, None)]
+        pending = [c for c in checks if not c[1]]
+        failed = [c for c in checks if c[1] and not c[2]]
+        line = f"{sha[:7]}: {len(checks)} checks, {len(pending)} pending, {len(failed)} failed"
+        if line != last:
+            print(line, flush=True)
+            last = line
+        if checks and not pending:
+            now = (sha, sorted((c[0], c[3]) for c in checks))
+            if now == seen:
+                for name, _, ok, conclusion in checks:
+                    print(f"  {'✓' if ok else '✗'} {name} ({conclusion})")
+                return 0 if not failed else 1
+            # One more read: a workflow that had not registered yet shows up here.
+            seen = now
+        else:
+            seen = None
+        if not checks and elapsed >= a.no_checks_grace:
+            print(f"✗ no checks on {sha[:7]} after {a.no_checks_grace}s. Not done: find out why "
+                  "(paths filters, a conflict, no CI) before merging", file=sys.stderr)
+            return 3
+        if elapsed + interval > a.timeout:
+            print(f"✗ timed out after {a.timeout}s with {len(pending)} checks pending. Not done", file=sys.stderr)
+            return 124
+        nap(interval)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

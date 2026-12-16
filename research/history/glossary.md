@@ -6,6 +6,13 @@
 
 | 呼び名 | 定義 | 初出 |
 |---|---|---|
+| API | GitHub がプログラムに提供する呼び出しの窓口。REST と GraphQL の 2 種類がある | github-api-limits |
+| REST | GitHub の API のうち、URL ごとに資源を読み書きする方式。上限は GraphQL と別に数える | ci-wait-rest-floor |
+| GET | REST で資源を読む呼び出し | org-board-false-negative |
+| CI | PR ごとに GitHub Actions が実行する検査 | ci-wait-rest-floor |
+| ID | GitHub の実行や Issue に付く識別子 | ci-wait-rest-floor |
+| JST | 日本標準時 | graphql-limit-misread |
+| NOT | apply.sh の出力「NOT on project board」の一部。ボードに載っていないという判定 | org-board-false-negative |
 
 ## 作業の途中で付けた呼び名
 
