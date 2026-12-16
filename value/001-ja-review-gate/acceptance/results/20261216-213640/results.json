@@ -1,0 +1,105 @@
+{
+  "run": "2026-12-16T21:36:43",
+  "runner": "test_ja_review_gate.sh",
+  "scenarios": [
+    {
+      "name": "AC-1 記録のない本文ファイルで PR・Issue を作ろうとすると止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-001"
+      ],
+      "userflow": "UF-001-001",
+      "cases": 14
+    },
+    {
+      "name": "AC-2 記録のない本文ファイルでコメントを書こうとすると止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-002"
+      ],
+      "userflow": "UF-001-002",
+      "cases": 7
+    },
+    {
+      "name": "AC-3 コマンドに直接書いた日本語の本文は止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-003"
+      ],
+      "userflow": "UF-001-001",
+      "cases": 22
+    },
+    {
+      "name": "AC-4 記録のない manifest で apply.sh を実行しようとすると止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-004"
+      ],
+      "userflow": "UF-001-003",
+      "cases": 1
+    },
+    {
+      "name": "AC-5 記録のない報告で publish-report を実行しようとすると止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-005"
+      ],
+      "userflow": "UF-001-004",
+      "cases": 2
+    },
+    {
+      "name": "AC-6 記録した本文なら通る",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-006"
+      ],
+      "userflow": "UF-001-001",
+      "cases": 9
+    },
+    {
+      "name": "AC-7 記録のあとで本文を変えると、再び止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-007"
+      ],
+      "userflow": "UF-001-005",
+      "cases": 1
+    },
+    {
+      "name": "AC-8 日本語の本文を出さない操作は通る",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-008"
+      ],
+      "userflow": "UF-001-006",
+      "cases": 26
+    },
+    {
+      "name": "AC-9 フックの入力が不正でも止めない",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-009"
+      ],
+      "userflow": "UF-001-007",
+      "cases": 1
+    },
+    {
+      "name": "AC-10 check が記録の有無を終了コードで返す",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-010"
+      ],
+      "userflow": "UF-001-008",
+      "cases": 1
+    },
+    {
+      "name": "AC-11 拒否の理由に、場所と次の手順が書かれる",
+      "status": "pass",
+      "requirements": [
+        "REQ-001-011"
+      ],
+      "userflow": "UF-001-009",
+      "cases": 1
+    }
+  ]
+}

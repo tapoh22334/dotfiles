@@ -1,0 +1,86 @@
+ok   AC-3 同じ区切りの語のヒアドキュメントが 2 つあり、2 つ目が日本語の PR の本文
+ok   AC-3 cat のヒアドキュメントをパイプで渡す日本語の本文
+ok   AC-5 本文のファイルが多すぎるディレクトリ
+ok   AC-1 行の継続のあとの本文ファイル
+ok   AC-1 timeout のあとの gh
+ok   AC-1 if の中の gh
+ok   AC-1 gh issue new(create の別名)
+ok   AC-1 gh の前に値を付けた -R
+ok   AC-3 行の継続のあとの直接の本文
+ok   AC-3 コメントの行のあとのコマンド
+ok   AC-3 /dev/stdin にヒアドキュメントで渡す
+ok   AC-3 Markdown の見出しを含むヒアドキュメント
+ok   AC-3 bash -lc の中に直接書いた本文
+ok   AC-3 env -i bash -c の中に直接書いた本文
+ok   AC-1 gh pr create の本文ファイルが未記録
+ok   AC-1 gh issue create の -F が未記録
+ok   AC-1 gh pr edit の本文ファイルが未記録
+ok   AC-1 gh api の body=@ファイルが未記録
+ok   AC-1 本文をコマンド置換の cat で渡し、未記録
+ok   AC-1 cd のあとの相対パスを cd 先で解く
+ok   AC-2 gh issue comment の本文ファイルが未記録
+ok   AC-2 gh pr comment の本文ファイルが未記録
+ok   AC-2 gh pr review の本文ファイルが未記録
+ok   AC-3 --body に日本語
+ok   AC-3 -b に日本語
+ok   AC-3 --body= に日本語
+ok   AC-3 ヒアドキュメントで標準入力から渡す
+ok   AC-3 コマンド置換のヒアドキュメント
+ok   AC-3 gh api の body に日本語
+ok   AC-1 gh の前に -R を置いたサブコマンド
+ok   AC-1 gh の前に --repo を置いたサブコマンド
+ok   AC-1 値を付けた短い選択肢 -F
+ok   AC-2 値を付けた短い選択肢 -b
+ok   AC-2 gh issue close のコメント
+ok   AC-2 gh pr close のコメント
+ok   AC-2 gh pr merge の本文ファイルが未記録
+ok   AC-3 パイプで標準入力に渡す本文ファイルが未記録
+ok   AC-3 < で標準入力に渡す本文ファイルが未記録
+ok   AC-3 echo をパイプで標準入力に渡す
+ok   AC-3 標準入力の出どころを読めない
+ok   AC-3 bash -c の中に直接書いた本文
+ok   AC-3 同じコマンドで本文ファイルを書いてから渡す
+ok   AC-3 未展開の変数を含むパス
+ok   AC-3 プロセス置換で渡す
+ok   AC-4 apply.sh の manifest が未記録
+ok   AC-5 publish-report の報告が未記録
+ok   AC-6 記録した本文ファイル
+ok   AC-6 記録した本文を gh api の body=@ で渡す
+ok   AC-6 記録した本文をコマンド置換の cat で渡す
+ok   AC-6 記録した manifest
+ok   AC-6 記録した報告
+ok   AC-6 cd 先の記録した本文
+ok   AC-6 記録した本文をパイプで標準入力に渡す
+ok   AC-6 記録した本文を < で標準入力に渡す
+ok   AC-6 gh -R のあとの記録した本文
+ok   AC-7 記録のあとで本文を変えた
+ok   AC-8 英語の本文ファイル
+ok   AC-8 英語の本文を直接書く
+ok   AC-8 英語の本文をコマンド置換のヒアドキュメントで渡す
+ok   AC-8 別のコマンドの日本語があっても英語のヒアドキュメントは通る
+ok   AC-8 中黒と長音だけの英語の本文
+ok   AC-8 英語のコメントで閉じる
+ok   AC-8 単一引用符の中のバッククォート
+ok   AC-8 gh api の単一引用符の中のバッククォート
+ok   AC-8 日本語の題と、アポストロフィを含む英語のヒアドキュメント
+ok   AC-8 cat < 英語のファイル をパイプで渡す
+ok   AC-8 日本語のコミットメッセージと英語の PR の本文のヒアドキュメント
+ok   AC-8 同じコマンドで英語の本文ファイルを書いてから渡す
+ok   AC-8 同じコマンドで英語の本文を tee で書いてから渡す
+ok   AC-8 cat のヒアドキュメントをパイプで渡す英語の本文
+ok   AC-8 複数行の単一引用符の中のバッククォート
+ok   AC-8 apply.sh の出力をリダイレクトする
+ok   AC-8 publish-report の出力をリダイレクトする
+ok   AC-8 日本語の題だけで本文がない
+ok   AC-8 ラベルだけの edit
+ok   AC-8 apply.sh --verify
+ok   AC-8 apply.sh --plan
+ok   AC-8 読むだけの gh
+ok   AC-8 文字列の中の gh
+ok   AC-8 関係のないコマンド
+ok   AC-8 本文ファイルが存在しない
+ok   AC-8 Bash 以外のツール
+ok   AC-9 入力が壊れていても止めない
+ok   AC-11 拒否の理由に、場所と次の手順が書かれる
+ok   AC-10 check が記録の有無を終了コードで返す
+pass=85 fail=0

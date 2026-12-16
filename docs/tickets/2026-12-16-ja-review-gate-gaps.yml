@@ -1,0 +1,20 @@
+repo: tapoh22334/dotfiles
+project:
+  number: 4
+  owner: tapoh22334
+tasks:
+  - issue: 166
+    title: ja-review-gate が止めない経路(コミット・MCP・gh の別の書き方)を扱うかを決める
+    labels: [idea]
+    body: |
+      ## やること
+      #158(https://github.com/tapoh22334/dotfiles/issues/158)で導入した ja-review-gate のフックは、Bash で実行する gh・apply.sh・publish-report だけを止める。次の経路は止めない。扱うかを決め、扱うなら修正する。
+
+      - 日本語の文書のコミット(#158 の 8 回のうち 1 回)。文書を「大幅に修正した」かを機械で判定する方法が必要である
+      - GitHub の MCP のツールでの Issue・PR の作成。PreToolUse の matcher に MCP のツールを追加する方法がある
+      - gh の別の書き方:cp・mv・sed で書き込んでから渡す、xargs、gh api graphql の mutation、gh release の notes、題(--title)
+      - アーティファクトの公開は #88(https://github.com/tapoh22334/dotfiles/issues/88)が扱う
+
+      ## 完了条件
+      - [ ] 経路ごとに、扱うか扱わないかと理由が記録されている
+      - [ ] 扱うと決めた経路が、test_ja_review_gate.sh の件で止まる

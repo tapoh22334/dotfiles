@@ -1,0 +1,2 @@
+# value-forge の設定。run-acceptance.sh が読む
+acceptance_runner: "python3 value/001-ja-review-gate/acceptance/run.py"

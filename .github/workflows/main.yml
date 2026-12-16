@@ -61,3 +61,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: apply.sh の回帰テスト
         run: bash config/claude/.claude/skills/github-tickets/tests/test_apply.sh
+
+  # ja-review を通していない日本語の本文を止めるフックを、フックの入力の JSON で検査する
+  ja-review-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ja-review-gate.py の回帰テスト
+        run: bash config/claude/.claude/hooks/tests/test_ja_review_gate.sh
