@@ -1,0 +1,301 @@
+{
+  "id": "2026-12-16-ja-review-gate",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/158",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": true,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": true,
+      "bug": false,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "#158 の依頼は「規則の文は既にあり、守られなかった。文を足しても守られないため、仕組みで止める方法を検討する」である。ja-review を通していない日本語の本文で Issue・PR・コメントを作る操作を、Claude Code の PreToolUse フックで止める。heavy=true の証拠:触る本番ファイルが 3 つ以上(settings.json・フックのスクリプト・CLAUDE.md・ja-review の SKILL.md)で、セッションに新しい振る舞い(止める)を約束する。installed=true の証拠:~/.claude/settings.json と ~/.claude/hooks は ~/.dotfiles への symlink で、worktree のマージだけでは ~/.dotfiles に届かない。apply.sh は #153 が変更中のため変えない(#158 の本文)。フックは apply.sh の呼び出しを外から見るだけである"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#158 を使う(auto-run で起動済み)。委譲表と組んだ列を #158 にコメントする"
+    },
+    {
+      "part": "vf-orient",
+      "why": "value/001-ja-review-gate/orient.md に、誰のための何の価値か(所有者が、ja-review を通す前の本文を公開の場で読まずに済む)、作らない選択肢 3 つ、外れ判定、非スコープ(コミット・アーティファクトの公開は止めない)を書く。作る判断を research/history に decision として書く。所有者の判断が要るかを判定し、要らないと判定した理由(#158 の本文が「仕組みを入れるかどうかに所有者の判断が要るなら」と判定をセッションに委ねている。フックは settings.json の 1 項を外せば戻せる)を orient.md と decision に 1 行残す。非スコープにした操作(コミット・アーティファクトの公開・MCP のツールでの投稿)は、#158 の完了のコメントにも書く。依頼者の言葉は claim(role: value)として置き、premises の owner の source をその id に差し替える。書いた文書と research/history の節点は、コミットの前に ja-review にかけ、指摘を反映する"
+    },
+    {
+      "part": "vf-requirements",
+      "why": "value/001-ja-review-gate/requirements.md に EARS の要求を書く。止める操作(gh issue/pr create・edit・comment、gh pr review、gh api の body、apply.sh、publish-report)、通す操作(日本語を含まない本文、--check/--plan/--verify、ラベルだけの edit)、記録の方式(本文の sha256)、フックが壊れたときに止めない(fail-open)を含める。拒否の文面が示す内容(ja-review を実行し、指摘を反映し、記録のコマンドを実行してから再実行する)も要求にする。apply.sh の引数の判定はフックの 1 か所に置き、テストで固定する(#153 が引数を変えたときに、そこだけを直す)。articulation.md がないため、止める操作・通す操作・fail-open を core として扱い、異常系まで網羅する。書いた文書と research/history の節点は、コミットの前に ja-review にかけ、指摘を反映する"
+    },
+    {
+      "part": "vf-userflows",
+      "why": "value/001-ja-review-gate/userflows.md に、レビュー済みで通る流れ、未レビューで止まり記録して通る流れ、反映後に本文を変えて再び止まる流れ、本文をコマンドに直接書いて止まる流れ、英語の本文が通る流れを書く。書いた文書と research/history の節点は、コミットの前に ja-review にかけ、指摘を反映する。無人のセッション(research-team の止める回・box.py の解析)が止められたときの流れも書く"
+    },
+    {
+      "part": "vf-acceptance-write",
+      "why": "value/001-ja-review-gate/acceptance/*.feature に、要求ごとの受入シナリオを Gherkin で書く。各シナリオに @UF-001-xxx(1 個)・@REQ-001-xxx(1 個以上)・優先度・失敗経路なら @failure のタグを付け、名前の先頭に AC-n を書く。AC-n は config/claude/.claude/hooks/tests/test_ja_review_gate.sh の件の名前の先頭と同じ番号で、1 つの AC を 1 件以上の件が受け持つ。check-coverage.py value/001-ja-review-gate が通ることを確かめる。書いた文書と research/history の節点は、コミットの前に ja-review にかけ、指摘を反映する。シナリオは userflows から起こし、先に書いたテストの件の番号と名前をシナリオに合わせて直す"
+    },
+    {
+      "part": "tdd-change",
+      "why": "config/claude/.claude/hooks/tests/test_ja_review_gate.sh を先に書いて RED を確かめ、config/claude/.claude/hooks/ja-review-gate.py を書いて GREEN にする。settings.json に PreToolUse の Bash のフックを足す。テストを CI(.github/workflows/main.yml)の job に足す。あわせて、CLAUDE.md の対象の操作に Issue・PR へのコメントを足し、フックと記録のコマンドを書く。ja-review の SKILL.md に、指摘を反映したあとで記録する手順を足す。コミットの前に、CLAUDE.md と SKILL.md の差分を ja-review にかけ、指摘を反映する"
+    },
+    {
+      "part": "code-review",
+      "why": "code-practice-reviewer に差分をレビューさせ、CONFIRMED の指摘を直す"
+    },
+    {
+      "part": "vf-acceptance-run",
+      "why": "run-acceptance.sh . 001-ja-review-gate で走らせる。ランナは .value-forge.yml の acceptance_runner に書く value/001-ja-review-gate/acceptance/run.py で、config/claude/.claude/hooks/tests/test_ja_review_gate.sh を実行し、件の名前の AC-n を .feature のシナリオに対応させて results.json を書く(AC-n の件がすべて ok で 1 件以上あれば pass)。worktree のフックを直接実行する。~/.claude/hooks からの実行は、マージのあとの deploy の段で確かめる"
+    },
+    {
+      "part": "ship",
+      "why": "PR を作る前に origin/master へ rebase し、CLAUDE.md と main.yml の衝突を解く。PR の本文を ja-review にかけ、Closes tapoh22334/dotfiles#158 を書く。CI(shellcheck・gitleaks・github-tickets・追加した ja-review-gate の job)を確かめてマージする"
+    },
+    {
+      "part": "safe-close",
+      "why": "#158 に結果をコメントし、auto-run と auto-running のラベルを外す。コメントには、所有者がする ~/.dotfiles の更新(git -C ~/.dotfiles pull --ff-only)と、新しいセッションでフックが効くことの確かめ方(Bash と REPL の $ の両方で、未記録の日本語の本文を存在しない Issue 番号へのコメントに渡し、拒否の理由に ja-review の案内が出る)を書く。非スコープ(コミット・アーティファクトの公開・MCP のツールでの投稿)と、既存のセッションには再起動まで効かないことも書く。コメントの本文は ja-review にかけてから投稿する。worktree は issue-session gc に任せる"
+    }
+  ],
+  "skipped": [
+    {
+      "part": "vf-construct",
+      "reason": "構築の工程は tdd-change で行う。変更はフックのスクリプト 1 本とテストで、spec-kit への変換は要らない(暫定裁定)"
+    },
+    {
+      "part": "deploy",
+      "reason": "#158 の完了とする範囲は「PR のマージまで」である。~/.dotfiles の更新は、nuc11 の全セッションにフックを効かせる配布にあたるため行わない。更新の手順とフックの確認の手順は、#158 の完了のコメントで所有者に渡す"
+    }
+  ],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [
+    {
+      "name": "code-review",
+      "parts": [
+        "code-review"
+      ],
+      "what": "PR の前のレビューと修正を繰り返す",
+      "max": 2,
+      "count": 3,
+      "done": true
+    },
+    {
+      "name": "vf-acceptance-run",
+      "parts": [
+        "vf-acceptance-run"
+      ],
+      "what": "受入で外れたときに tdd-change へ戻り、走らせ直す",
+      "max": 2,
+      "count": 1,
+      "done": true
+    }
+  ],
+  "owner_decisions": [
+    {
+      "loop": "review",
+      "after": 3,
+      "decision": "continue",
+      "extend_by": 1,
+      "reason": "block が 2→1 件に減り、残る 1 件(deploy が範囲を超える)は deploy を省いて所有者に渡せば列の中で直せる"
+    },
+    {
+      "loop": "code-review",
+      "after": 2,
+      "decision": "continue",
+      "extend_by": 1,
+      "reason": "CONFIRMED の指摘は 1 回目 6 件・2 回目 7 件で減っていない。表の「続ける」の条件には当たらない暫定の判断である。指摘はどれもフックの字句の解析の 1 か所に集まり、再現の入力がそろっていて列の中で直せる。打ち切ると直せる見逃しを残すため、1 回だけ延ばした。3 回目の指摘(高 5 件)は回帰テストを付けて直し、レビューはそこで終えた。残る低い指摘は #166 と完了の報告に書く"
+    }
+  ],
+  "premises": [
+    {
+      "text": "規則の文を足すだけでは足りず、仕組みで止める方法を検討する",
+      "origin": "owner",
+      "source": "owner-wants-mechanism-not-rule"
+    },
+    {
+      "text": "apply.sh は #153 がマージされるまで変えない",
+      "origin": "owner",
+      "source": "owner-wants-mechanism-not-rule"
+    },
+    {
+      "text": "止める(deny)か知らせるだけかはセッションが決め、止める方を採る",
+      "origin": "session",
+      "source": "value/001-ja-review-gate/orient.md"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "revise",
+        "findings": [
+          {
+            "claim": "vf-acceptance-write が acceptance.md(1 ファイル)に書くと定め、check-coverage.py が求める acceptance/*.feature と合わない",
+            "severity": "block",
+            "resolution": "acceptance/*.feature にタグ付きで書き、ランナを .value-forge.yml の acceptance_runner と run.py で決めると why に書いた"
+          },
+          {
+            "claim": "コミットとアーティファクトの公開を止めないことが、非スコープ以外に残らない",
+            "severity": "note",
+            "resolution": "vf-orient の why に、#158 の完了のコメントにも書くと足した"
+          },
+          {
+            "claim": "所有者の判断が要るかの判定を記録する段がない",
+            "severity": "note",
+            "resolution": "vf-orient の why に、判定と理由を orient.md と decision に残すと足した"
+          },
+          {
+            "claim": "owner の premises の source が claim の id でない",
+            "severity": "note",
+            "resolution": "vf-orient が claim を置き、id に差し替えると why に書いた"
+          },
+          {
+            "claim": "deploy で実際のセッションにフックが効くかを確かめていない",
+            "severity": "note",
+            "resolution": "deploy の why に、新しいセッションで 1 回確かめると足した"
+          },
+          {
+            "claim": "拒否の文面が示す内容が要求にない",
+            "severity": "note",
+            "resolution": "vf-requirements の why に足した"
+          },
+          {
+            "claim": "#153 が apply.sh の引数を変えると判定がずれる",
+            "severity": "note",
+            "resolution": "判定を 1 か所に置き、テストで固定すると vf-requirements の why に書いた"
+          },
+          {
+            "claim": "articulation.md がなく、要求の細かさの根拠がない",
+            "severity": "note",
+            "resolution": "止める操作・通す操作・fail-open を core とすると vf-requirements の why に書いた"
+          }
+        ]
+      },
+      {
+        "verdict": "revise",
+        "findings": [
+          {
+            "claim": "日本語の文書をコミットする前の ja-review を、どの段も受け持たない",
+            "severity": "block",
+            "resolution": "vf-orient・vf-requirements・vf-userflows・vf-acceptance-write・tdd-change の why に、コミットの前に ja-review にかけると書いた"
+          },
+          {
+            "claim": "vf-acceptance-run が、マージの前に ~/.claude/hooks からの実行を確かめるとしており、そこにはまだフックがない",
+            "severity": "block",
+            "resolution": "vf-acceptance-run から外し、worktree のフックを直接実行すると書いた。~/.claude/hooks からの確認は deploy に残した"
+          },
+          {
+            "claim": "テストのパスが実物と違う",
+            "severity": "note",
+            "resolution": "why のパスを config/claude/.claude/hooks/tests/test_ja_review_gate.sh に直した"
+          },
+          {
+            "claim": "テストが受入シナリオより先に書かれ、冒頭のコメントが廃止した acceptance.md を指す",
+            "severity": "note",
+            "resolution": "コメントを acceptance/*.feature に直した。vf-acceptance-write の why に、シナリオを userflows から起こし、テストの番号と名前をシナリオに合わせると書いた"
+          },
+          {
+            "claim": "依頼者の言葉を縮めて引いている",
+            "severity": "note",
+            "resolution": "premises と vf-orient の why を原文どおりにし、判断が要らない根拠を 2 点に絞った"
+          },
+          {
+            "claim": "claude -p での確認が、フックの拒否と許可のない Bash の拒否を区別しない。既存のセッションには再起動まで効かない",
+            "severity": "note",
+            "resolution": "deploy の why に、拒否の理由の文で判定すると書き、再起動のことを完了のコメントに書くとした"
+          },
+          {
+            "claim": "MCP のツールでの投稿は止まらない",
+            "severity": "note",
+            "resolution": "非スコープとして vf-orient と safe-close の why と CLAUDE.md に書いた"
+          },
+          {
+            "claim": "safe-close のコメントもフックの対象になる",
+            "severity": "note",
+            "resolution": "safe-close の why に、本文をファイルに書いてレビューし、記録してから投稿すると書いた"
+          }
+        ]
+      },
+      {
+        "verdict": "revise",
+        "findings": [
+          {
+            "claim": "deploy の段とゴールの達成の条件が、Issue の完了とする範囲(PR のマージまで)を超える",
+            "severity": "block",
+            "resolution": "deploy を skipped に移し、~/.dotfiles の更新とフックの確認は #158 の完了のコメントで所有者に渡すとした。ゴールの節点の達成の条件をマージまでに直した"
+          },
+          {
+            "claim": "枝が origin/master より 4 コミット古く、#165 が同じファイルを変えている",
+            "severity": "note",
+            "resolution": "ship の why に、PR を作る前に origin/master へ rebase すると書いた"
+          },
+          {
+            "claim": "REPL の $ が Bash の PreToolUse のフックを起こすかを確かめていない",
+            "severity": "note",
+            "resolution": "このセッションの $ は Bash のツールとして記録されている(実行の結果に Bash ×N と出る)。所有者に渡す確認の手順に、REPL の $ での確認を含める"
+          },
+          {
+            "claim": "無人のセッション(research-team の止める回・box.py の解析)の流れがない",
+            "severity": "note",
+            "resolution": "userflows に UF-001-009 を足し、AC-11(拒否の理由に手順が書かれる)をこの流れに結んだ"
+          },
+          {
+            "claim": "実装が orient より先にあり、orient が追認になるおそれ",
+            "severity": "note",
+            "resolution": "orient.md に、知らせるだけのフックと規則の文の追加を比べた表と棄却理由を書いた"
+          }
+        ]
+      },
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "premises の owner の source が claim の id でない。#153 の前提に対応する claim がない",
+            "severity": "note",
+            "resolution": "source を owner-wants-mechanism-not-rule に差し替え、claim の本文に #153 の文を引いた"
+          },
+          {
+            "claim": "コミットとアーティファクトの公開を防げない",
+            "severity": "note",
+            "resolution": "非スコープとして orient.md と完了のコメントに書く(既に why にある)"
+          },
+          {
+            "claim": "列が pass する前に段の成果物ができていた",
+            "severity": "note",
+            "resolution": "pass のあとに各段の出力を確かめ直す(lint-requirements・check-coverage・rh.py check・テスト・run-acceptance.sh)"
+          },
+          {
+            "claim": "Closes でマージと同時に閉じ、完了のコメントが後になる",
+            "severity": "note",
+            "resolution": "完了のコメントをマージの前に書く"
+          },
+          {
+            "claim": "worktree の削除を issue-session gc に任せる点",
+            "severity": "note",
+            "resolution": "issue-session の定めのとおりで、直さない"
+          },
+          {
+            "claim": "review.verdict を pass にする",
+            "severity": "note",
+            "resolution": "pass にした"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass"
+  }
+}

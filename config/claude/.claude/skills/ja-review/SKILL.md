@@ -37,6 +37,13 @@ Before writing, read the rules of every viewpoint that applies to the text.
      both, and tag it with both viewpoints. If they cannot both be satisfied,
      show both and say which you would take.
    - Keep each reviewer's 要確認 items in a separate section.
+5. **Stamp the reviewed file** once the findings are reflected:
+   `python3 ~/.claude/hooks/ja-review-gate.py stamp <file>`. Stamp the exact file that
+   will be passed on (`--body-file`, the manifest, the report directory). A PreToolUse
+   hook blocks `gh issue|pr create|edit|comment`, `gh pr review`, `gh api ... body=`,
+   `apply.sh` and `publish-report` when a Japanese body has no stamp. Stamps are keyed by
+   sha256, so editing the file after stamping blocks again. Stamp only after this review
+   ran: the stamp is the record that it did (dotfiles#158).
 
 ## Output
 

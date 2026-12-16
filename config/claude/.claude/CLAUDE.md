@@ -10,11 +10,20 @@
 
 次の操作の前には、依頼がなくても `ja-review` を実行する。指摘を反映してから進める。実行してよいかの確認は求めない。
 
-- Issue・PR を作る、または本文を書き換える(`gh issue create`・`gh pr create`・
-  `gh issue edit`・`gh pr edit`、github-tickets の manifest を `apply.sh` に渡すとき)
+- Issue・PR を作る、本文を書き換える、またはコメントを書く(`gh issue create`・`gh pr create`・
+  `gh issue edit`・`gh pr edit`・`gh issue comment`・`gh pr comment`・`gh pr review`、
+  github-tickets の manifest を `apply.sh` に渡すとき)
+- 研究の報告を `publish-report` で置く
 - 日本語の文書を新しく書いた、または大幅に修正したあとでコミットする
 - アーティファクトを公開・更新する(自分が書いた、または変えた日本語の文章を含むとき)。
   ページの文言と、ページが読み込むデータの文章の両方が対象である。
+
+Issue・PR・コメント・研究の報告では、フック(`~/.claude/hooks/ja-review-gate.py`)が、ja-review を通した記録のない
+日本語の本文を止める。本文はファイルに書き、`--body-file` などで渡す。ja-review の指摘を反映したら、
+`python3 ~/.claude/hooks/ja-review-gate.py stamp <ファイル>` で記録してから、作る・書き換える・投稿するコマンドを実行する。
+記録は本文の sha256 で照合する。記録のあとで本文を変えたら、もう一度レビューし、記録する。
+コミット・アーティファクトの公開・MCP のツールでの投稿は、フックの対象にない。
+経緯は dotfiles#158(https://github.com/tapoh22334/dotfiles/issues/158)にある。
 
 会話の返答とコミットメッセージには適用しない。
 
