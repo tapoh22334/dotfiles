@@ -1,0 +1,324 @@
+{
+  "id": "2026-12-16-github-api-limits",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/153",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": true,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": true,
+      "bug": true,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "github-tickets の apply.sh が、teasimulation の Issue を「NOT on project board」と誤判定し、GraphQL の上限を番号の誤りや認証の問題として表示する不具合を直す。あわせて、CI を待つ方法を GraphQL を使わない共通のコマンドにし、グローバルの CLAUDE.md に書く。heavy は true とした。証拠は、#153 の受入条件が 3 つあること、CI を待つ新しいコマンドが増えること、触る本番のファイル(apply.sh・新しい ghapi.py・CLAUDE.md・SKILL.md)が 3 つ以上あることである。bug は true とした。証拠は、提案箱の open/2026-12-16-apply-verify-board-org-false-negative-f80a.md ほか 4 件と closed/2026-12-16-apply-preflight-rate-limit-misread-296e.md に観測の記録があることである。installed は true とした。~/bin は config/my-utils/bin の各ファイルへの stow のリンクで、新しい gh-ci-wait はマージと pull だけでは届かない(ls -la ~/bin、setup.sh の stow -R)。ui は false とした。変わる表示は apply.sh の ✓・✗・上限の 1 行の文言で、読むのは主にセッションであり、画面や操作の流れは増えない。tech_unknowns は false とした。REST の代わり(GET users/tapoh22334/projectsV2/4/items?q=repo:…、GET repos/…/issues/N の parent_issue_url、GET repos/…/issues/N/sub_issues)は、このセッションで実際に呼んで確かめた。POST の sub_issues と issues は references/gh-commands.md に REST の形が記録済みである"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "既存の #153(Story)・#154・#155(Subtask)・#156(Task)を使う。#69(番号の書き戻し)も同じ修正で閉じるため、着手のコメントを書く。manifest は ~/working/ops/docs/tickets/2026-12-16-github-api-limits-dotfiles.yml にあり、docs/tickets/ に写した"
+    },
+    {
+      "part": "vf-orient",
+      "why": "価値仮説を value/001-github-api-limits/orient.md に書く。誰のためか(並行して動く Tower のセッションと、✓ と ✗ を読む利用者)と、作らない選択肢(手で REST に置き換え続ける、ops の毎時のワークフローに任せる)を比べる。research/history に goal の節点を置く。依頼者の発言を claim(role: value)として置く。着手のコメントで決めた判断(すべて REST にする、上限での待ち方と終了コード 75、番号の書き戻し、gh-ci-wait)を、この段で decision(scope: design)として書く。REQ・UF などの記号を節点に書くなら、同じコミットで glossary.md に定義する"
+    },
+    {
+      "part": "vf-requirements",
+      "why": "#153 の受入条件 3 つ、#154・#155・#156 の完了条件、#69 の完了条件を EARS の要求(REQ-n)にする。GraphQL を呼ばないこと、上限の表示と待ち方、番号の書き戻し、閉じた Issue を題で探す verify(提案 apply-verify-closed-unpinned-c763・apply-verify-no-issue-after-close-673d)、CI の待ち方の間隔の下限とチェックが 0 件の扱いを含める。articulation はなく、受入条件をすべて core として扱う。#153 の受入条件 2 は、REST の上限(403・429 と X-RateLimit-*・Retry-After)と、GraphQL の type RATE_LIMIT の両方を見分ける要求として書く。CI の完了は、チェックが 1 件以上あり、check-runs が success・neutral・skipped、commit status が success であることとする(#165 と合わせる)"
+    },
+    {
+      "part": "vf-userflows",
+      "why": "Issue を登録するセッション、閉じたあとに verify するセッション、上限のときに登録するセッション、CI を待つセッションの流れ(UF-n)を列挙する"
+    },
+    {
+      "part": "vf-acceptance-write",
+      "why": "各 UF を受入シナリオにし、tests/test_apply.sh と新しい gh-ci-wait のテストの名前に対応づける。REST を模擬する偽の gh で確かめる"
+    },
+    {
+      "part": "vf-harness",
+      "why": "品質の門を value/001-github-api-limits/harness.md に決める。PR の CI(ShellCheck、github-tickets の回帰テスト、gh-ci-wait のテスト)と、code-review の段の実際の gh での --verify を門にする。偽の gh は、知らない呼び出しと GraphQL の呼び出しを失敗にし、GraphQL に戻った変更をテストで捕まえる。articulation はなく、受入条件をすべて core として扱う"
+    },
+    {
+      "part": "systematic-debugging",
+      "why": "直す前の apply.sh で、Organization のリポジトリの Issue の誤判定と、上限の応答の誤表示を、偽の gh で再現する(RED)。原因の行(projectItems の判定、gh issue view の失敗を番号の誤りと読む行)を確定し、#154・#155 にコメントする。書く系の REST の代わり(POST issues・labels・sub_issues・projectsV2 の items)は、偽の gh の前に references/gh-commands.md の形と実際の呼び出しで確かめる。ボードへの追加は ops で確かめ済みである"
+    },
+    {
+      "part": "vf-construct",
+      "why": "engine は native とする(.value-forge.yml は置かず、この列で決める。TDD を併用する)。apply.sh の呼び出しを scripts/ghapi.py 経由の REST にし、上限の見分けと待ち方をそこに集める。作った番号の書き戻しを入れる。config/my-utils/bin/gh-ci-wait を作る。tests を GREEN にし、CI の job に gh-ci-wait のテストを足す。scripts/ghapi.py は列の確定の前に書き始めた。この段で、偽の gh のテストで挙動を確かめてから使う"
+    },
+    {
+      "part": "doc-change",
+      "why": "SKILL.md・references/gh-commands.md・references/manifest.md を新しい挙動(上限の表示と終了コード 75、書き戻し、Project の側での確認、REST での呼び出し)に合わせる。グローバルの CLAUDE.md は、origin/master で #165 が入れた「CI の結果を見てからマージする」の項の中に、待ち方(gh-ci-wait、間隔の下限、REST の conclusion の success・skipped・neutral を pass か skipping として扱うこと、コマンドがないときの代わり)を書き足す。完了の条件を 2 か所に書かない。full-auto/experiments/ の gh pr checks は過去の実験の記録で、書き換えない。improvement-log.md に症状・原因・修正を追記する。CLAUDE.md と SKILL.md の変更は ja-review にかけ、指摘を反映する"
+    },
+    {
+      "part": "code-review",
+      "why": "差分をレビューさせる。実際の gh で、~/working/ops/docs/tickets/2026-12-16-github-api-limits-dotfiles.yml(tapoh22334/dotfiles)と ~/working/ops/docs/tickets/2026-12-16-github-api-limits-ops.yml(teasimulation/ops#79〜#81、ボードに載っている)に --verify を実行し、Organization の Issue が ✓ になること、誤検出がないことを確かめる"
+    },
+    {
+      "part": "vf-acceptance-run",
+      "why": "受入シナリオを、テストの実際の出力と、実際の gh での --verify で確かめる。gh-ci-wait は、CI が終わった既存の PR(#152)に対して実際に実行し、pass で終了コード 0 になることを確かめる。この PR の CI を待つ確認は ship の段で行う"
+    },
+    {
+      "part": "ship",
+      "why": "PR の本文を ja-review にかけ、解消した提案のファイル名と Closes #153 #154 #155 #156 #69 を書く。CI は gh-ci-wait で待つ(まだ ~/bin にないため、作業ツリーの config/my-utils/bin/gh-ci-wait を直接実行する)。マージの前に、origin/master を取り込み済みで衝突がないことを確かめる。GraphQL の上限で gh pr create・gh pr merge が失敗したら、REST(POST pulls、PUT pulls/N/merge と DELETE git/refs)で代わりにする。docs/workflows/2026-12-16-github-api-limits.json と docs/tickets/2026-12-16-github-api-limits-dotfiles.yml を同じ PR に入れる。ops の scripts/new-project に残る gh pr checks --watch は、ops#79 の子の Task として直した apply.sh で起票し、#156 の終わりのコメントに範囲をそこへ移したと書く。PR を作る前に、research-history の「セッションの終わりに記録する」で判定し、記録する節点を同じ PR に入れる。ops の Task の manifest は、この作業ツリーの docs/tickets/ に新しく書き、起票の直後に --verify を実行する。#156 の終わりのコメントで、残る gh pr checks --watch の置き場として ops の Task と research-reports#101 を名指しする。提案 vf-compose-ship-uses-graphql-6622 は範囲外とし、解消した提案に入れない"
+    },
+    {
+      "part": "deploy",
+      "why": "~/.dotfiles を pull し、stow -R -t ~ -d ~/.dotfiles/config my-utils で ~/bin に gh-ci-wait のリンクを作る。command -v gh-ci-wait で確かめる。~/.claude の skills と CLAUDE.md は ~/.dotfiles へのリンクのため pull で届く。Mac mini は同じ手順を別に実行する必要がある。CLAUDE.md には、コマンドがないときの代わり(REST の check-runs を 60 秒以上の間隔で読む)を書き、届くまでの間も規則に従えるようにする。Mac mini の導入は、完了報告と #156 の終わりのコメントに残件として書く"
+    },
+    {
+      "part": "safe-close",
+      "why": "閉じた Issue に何を・なぜ直したかを書き、~/.dotfiles を pull する。worktree の外へ移ってから git worktree remove で削除する。提案箱への投入と議論のグラフの判定をする"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション",
+    "note": "上限に達したら、続ける・打ち切る・委ねるを決めて owner_decisions に書く"
+  },
+  "loops": [
+    {
+      "name": "systematic-debugging",
+      "parts": [
+        "systematic-debugging"
+      ],
+      "what": "原因の仮説を立てて確かめることを繰り返す",
+      "max": 3,
+      "count": 0
+    },
+    {
+      "name": "code-review",
+      "parts": [
+        "code-review"
+      ],
+      "what": "PR の前のレビューと修正を繰り返す",
+      "max": 2,
+      "count": 0
+    },
+    {
+      "name": "vf-acceptance-run",
+      "parts": [
+        "vf-acceptance-run"
+      ],
+      "what": "受入で外れたときに vf-construct へ戻り、走らせ直す。戻って直したときは、code-review をもう一度通す",
+      "max": 2,
+      "count": 0
+    }
+  ],
+  "owner_decisions": [
+    {
+      "loop": "review",
+      "after": 3,
+      "decision": "continue",
+      "extend_by": 1,
+      "reason": "block は 2→1→1 件で、表の「減った」には当たらない。しかし、各回の block は列の中で直し終え、同じ指摘は繰り返していない。3 回目の block は、#165 のマージで古くなった前提(取り込んでいないベース)で、取り込みで直した。案件が大きすぎることや、範囲が定まらないことによる分散ではないため、打ち切りではなく 1 回だけ続ける。表の文言から外れる判断であり、利用者は覆せる"
+    }
+  ],
+  "premises": [
+    {
+      "text": "rate_limit の API の残りは信用せず、上限の判定と待つ時間は応答のヘッダーかエラーの type RATE_LIMIT から決める",
+      "origin": "session",
+      "source": "ops のセッションの観測(teasimulation/ops#79 のコメント、2026-12-16 12:31 JST)"
+    },
+    {
+      "text": "ボードの判定は Issue の側の projectItems ではなく、Project の側の項目で確かめる",
+      "origin": "session",
+      "source": "ops のセッションの推奨(teasimulation/ops#79)と提案箱の open/2026-12-16-apply-verify-board-org-false-negative-f80a.md"
+    },
+    {
+      "text": "実装の判断は推奨で決め、利用者に聞くのは上流の分岐点だけにする",
+      "origin": "session",
+      "source": "依頼文の要旨(2026-12-16 本人決定)と、グローバルの CLAUDE.md の「利用者に聞く判断は、上流の分岐点に限る」"
+    },
+    {
+      "text": "apply.sh の呼び出しはすべて REST にする",
+      "origin": "session",
+      "source": "#153 の着手のコメント"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "revise",
+        "findings": [
+          {
+            "claim": "installed が false で、gh-ci-wait を ~/bin に届ける段がない",
+            "severity": "block",
+            "resolution": "installed を true にし、ship のあとに deploy の段を足した(stow で ~/bin にリンクを作り、command -v で確かめる)。CLAUDE.md に、コマンドがないときの代わりを書く"
+          },
+          {
+            "claim": "premises の 0・1 は ops のセッションの観測と推奨で、owner ではない",
+            "severity": "block",
+            "resolution": "origin を session にし、source を ops#79 と提案のファイルにした"
+          },
+          {
+            "claim": "premises の 2 の source が claim の id を指していない",
+            "severity": "note",
+            "resolution": "vf-orient の段で claim を置き、id に差し替えると書いた"
+          },
+          {
+            "claim": "vf-acceptance-run の時点で PR がなく、gh-ci-wait が終わらない",
+            "severity": "note",
+            "resolution": "既存の PR #152 で確かめ、この PR の CI は ship の段で待つと書いた"
+          },
+          {
+            "claim": "設計判断を research/history に書く段が決まっていない",
+            "severity": "note",
+            "resolution": "vf-orient の why に、decision として書くことと glossary.md の扱いを書いた"
+          },
+          {
+            "claim": "#69 の着手がなく、閉じた Issue を題で探す verify が要求にない",
+            "severity": "note",
+            "resolution": "tickets と vf-requirements の why に入れた"
+          },
+          {
+            "claim": "doc-change に ja-review がなく、保護されたファイルの書き込みがある",
+            "severity": "note",
+            "resolution": "ja-review を why に書いた。保護の扱いは、書き込みを拒まれたときに対処する"
+          },
+          {
+            "claim": "#159 が CLAUDE.md の同じ節を書き換えている",
+            "severity": "note",
+            "resolution": "書き足す場所を分け、文が食い違わないことを doc-change と ship の why に書いた"
+          },
+          {
+            "claim": "ui と tech_unknowns を false にした証拠がない",
+            "severity": "note",
+            "resolution": "case.summary に証拠を書いた"
+          },
+          {
+            "claim": "code-review の teasimulation の manifest が名指しされていない",
+            "severity": "note",
+            "resolution": "~/working/ops/docs/tickets/2026-12-16-github-api-limits-ops.yml を名指しした"
+          }
+        ]
+      },
+      {
+        "verdict": "revise",
+        "findings": [
+          {
+            "claim": "#156 の完了条件 2 を受け持つ段がない。ops の scripts/new-project が gh pr checks --watch を呼んでいる",
+            "severity": "block",
+            "resolution": "ship の段に、ops#79 の子の Task を apply.sh(直した版)で起票し、#156 の終わりのコメントに範囲を移したと書くことを足した。ops は Organization のリポジトリで、このセッションはマージしない"
+          },
+          {
+            "claim": "vf-construct の engine に superpowers はない",
+            "severity": "note",
+            "resolution": "native と書き直した"
+          },
+          {
+            "claim": "articulation がないまま vf-requirements と vf-harness が粒度を決める",
+            "severity": "note",
+            "resolution": "受入条件をすべて core として扱うと why に書いた"
+          },
+          {
+            "claim": "#165 は pass か skipping を完了とし、commit status もある",
+            "severity": "note",
+            "resolution": "vf-requirements の why に、success・neutral・skipped と commit status の success を完了とすることを書いた"
+          },
+          {
+            "claim": "#153 の受入条件 2 は GraphQL の RATE_LIMIT を前提にしている",
+            "severity": "note",
+            "resolution": "REST の上限の判定(403・429 とヘッダー)と、GraphQL の type RATE_LIMIT の両方を見分ける要求にすると書いた"
+          },
+          {
+            "claim": "書く系の REST の代わりを確かめていない",
+            "severity": "note",
+            "resolution": "ボードへの追加は ops で確かめ済み(依頼文)。ほかは systematic-debugging の段で実際に呼ぶと書いた"
+          },
+          {
+            "claim": "受入で戻ったときに code-review を通らない",
+            "severity": "note",
+            "resolution": "vf-acceptance-run のループの what に、戻ったら code-review をもう一度通すと書いた"
+          },
+          {
+            "claim": "ship が untracked の 2 ファイルを含めると書いていない",
+            "severity": "note",
+            "resolution": "ship の why に書いた"
+          },
+          {
+            "claim": "Mac mini の導入の担当が決まっていない",
+            "severity": "note",
+            "resolution": "deploy の why に、完了報告と #156 の終わりのコメントに書くと決めた"
+          }
+        ]
+      },
+      {
+        "verdict": "revise",
+        "findings": [
+          {
+            "claim": "#159 は PR #165 でマージ済みで、作業ツリーが origin/master を取り込んでいない。CI の完了の文が 2 か所になるおそれがある",
+            "severity": "block",
+            "resolution": "origin/master(30c78a6)を取り込んだ。doc-change の why を、#165 の項の中に待ち方を書き足すと直し、#156 の最後のコメント(conclusion の success・skipped・neutral を pass か skipping に対応させる)に合わせた"
+          },
+          {
+            "claim": "ship の「#159 の PR の状態を見て」は意味がない",
+            "severity": "note",
+            "resolution": "取り込み済みであることを確かめる、に直した"
+          },
+          {
+            "claim": "full-auto/experiments の gh pr checks は過去の記録で、書き換えの対象外",
+            "severity": "note",
+            "resolution": "doc-change の why に、対象外と書いた"
+          },
+          {
+            "claim": "ghapi.py が段の順より先にできている",
+            "severity": "note",
+            "resolution": "vf-construct の why に、着手の前に書いた ghapi.py をテストで確かめて使うと記録した"
+          }
+        ]
+      },
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "ship の前に議論のグラフの判定をすると書いていない",
+            "severity": "note",
+            "resolution": "ship の why に、PR の前に research-history の「セッションの終わりに記録する」で判定し、節点を同じ PR に入れると書いた"
+          },
+          {
+            "claim": "tests/probe.txt が残っている",
+            "severity": "note",
+            "resolution": "削除する。pin.py は vf-construct の成果物として PR に入れる"
+          },
+          {
+            "claim": "#156 の終わりのコメントに research-reports#101 を書いていない",
+            "severity": "note",
+            "resolution": "ship の why に、#156 の終わりのコメントで research-reports#101 と ops の Task を名指しすると書いた"
+          },
+          {
+            "claim": "ops の Task の manifest を ops の作業ツリーに書くと、別のセッションのファイルに触れる",
+            "severity": "note",
+            "resolution": "この作業ツリーの docs/tickets/ に新しい manifest を書き、起票の直後に --verify を実行して、実際の gh で番号の書き戻しを確かめる"
+          },
+          {
+            "claim": "premises[2] の source が依頼者の言葉の要旨で、claim の id ではない",
+            "severity": "note",
+            "resolution": "origin を session にし、source に依頼文の要旨とグローバルの CLAUDE.md の節を書いた"
+          },
+          {
+            "claim": "提案 vf-compose-ship-uses-graphql-6622 はこの範囲外",
+            "severity": "note",
+            "resolution": "PR の本文の解消した提案には入れない"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass"
+  }
+}
