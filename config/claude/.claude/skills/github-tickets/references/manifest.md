@@ -137,6 +137,11 @@ epics:
 - YAML is read with PyYAML when installed, otherwise a bundled reader
   (`miniyaml.py`) that covers this schema. There is no install step.
 - Re-running `apply.sh` on a manifest whose nodes all carry `issue:` numbers is
-  safe — existing nodes are adopted, not duplicated. Nodes **without** `issue:`
-  are created every run, so add the numbers back after the first apply if you
-  intend to re-run.
+  safe — existing nodes are adopted, not duplicated. apply writes `issue: N` into
+  the manifest as each issue is created, so after a run every node carries its
+  number; commit the manifest then. When a title appears more than once in the
+  file, apply asks you to write that number by hand.
+- `--verify` looks up a node without `issue:` by its title among open and closed
+  issues, and asks you to pin it. Two issues with the same title fail the node.
+- A GitHub rate limit stops the run with exit code 75 and the time it lifts
+  (see SKILL.md). Rerun after that time.

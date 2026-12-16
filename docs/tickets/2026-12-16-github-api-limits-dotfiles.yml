@@ -1,0 +1,52 @@
+repo: tapoh22334/dotfiles
+project:
+  number: 4
+  owner: tapoh22334
+
+stories:
+  - issue: 153
+    title: github-tickets の apply.sh が、上限に達しても、teasimulation の Issue でも、正しい結果を返す
+    body: |
+      ## ユーザーストーリー
+      Issue を登録するセッションとして、apply.sh の ✓ と ✗ をそのまま信頼したい。今は、ボードに載っているのに ✗ が表示されるか、上限なのに番号の誤りと表示されるため、毎回 GraphQL で確かめ直し、上限をさらに使っている。
+
+      親の Epic:teasimulation/ops#79(https://github.com/teasimulation/ops/issues/79)
+
+      ## 受入条件
+      - [ ] teasimulation のリポジトリの Issue をボードに載せたとき、verify が ✓ を返す。載っていないときは ✗ を返す。
+      - [ ] GraphQL が RATE_LIMIT を返すとき、preflight と verify は「上限」と表示し、番号の誤り・認証の問題として表示しない。
+      - [ ] 上限に達したときは、回数の上限つきで待って再試行し、上限に達したら解ける時刻の目安を表示して止まる。
+    children:
+      - issue: 154
+        title: apply.sh の verify が、ボードに載っているかを Project の側から確かめる
+        body: |
+          ## やること
+          verify のボードの判定を、Issue の側の projectItems ではなく、Project の側の項目で確かめる。REST の `users/tapoh22334/projectsV2/4/items` か、検索の `project:tapoh22334/4` で GraphQL を使わずに読める。閉じたあとの verify で、番号を固定していない項目が「no issue」になる件(#69(https://github.com/tapoh22334/dotfiles/issues/69)と関係する)も、同じ箇所なら扱う。
+
+          対応する提案:proposals/open の apply-verify-*、gt-verify-org-board-8740、verify-org-board-false-negative-39da、github-tickets-verify-board-org-repo-c7a1、apply-sh-board-verify-19eb など。
+
+          ## 完了条件
+          - [ ] teasimulation の Issue で、載っているときは ✓、載っていないときは ✗ になることをテストで確かめた。
+          - [ ] ボードの判定が GraphQL を使わないか、使う回数が実行ごとに一定である。
+      - issue: 155
+        title: apply.sh が GraphQL の上限を見分けて表示し、待って再試行する
+        body: |
+          ## やること
+          gh の出力に RATE_LIMIT や「rate limit」の語があれば、preflight と各段は上限として表示し、回数の上限つきで待って再試行する。ボードへの追加など、REST で代わりにできる呼び出しは REST にする。
+
+          対応する提案:apply-preflight-rate-limit-misread-296e、graphql-limit-blocks-tickets-first-cae9、gh-tools-no-graphql-fallback-ade2。
+
+          ## 完了条件
+          - [ ] 上限の応答を模擬したテストで、「上限」の表示と再試行と、上限に達したときの停止を確かめた。
+tasks:
+  - issue: 156
+    title: CI の結果の待ち方を、GraphQL を使わず、間隔を空ける形に決めて、全セッションの指示に書く
+    body: |
+      ## やること
+      グローバルの CLAUDE.md は「CI の結果を見てからマージする」とだけ書き、待ち方を決めていない。そのため、セッションが `gh pr checks --watch --interval 15` を並行して実行し、GraphQL を使い続ける(提案 ci-polling-burns-graphql-fca5)。待ち方を、REST で動く `gh run watch` などにし、確かめる間隔の下限を決めて、指示に書く。必要なら、待つための共通のコマンドを置く。
+
+      親の Epic:teasimulation/ops#79(https://github.com/teasimulation/ops/issues/79)
+
+      ## 完了条件
+      - [ ] CLAUDE.md かスキルに、CI の待ち方と間隔の下限が書かれている。
+      - [ ] スキルやスクリプトに残る `gh pr checks --watch` を、決めた待ち方に置き換えた。

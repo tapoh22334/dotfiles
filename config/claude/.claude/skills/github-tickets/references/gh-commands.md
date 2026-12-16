@@ -235,6 +235,23 @@ ver=$(gh --version | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
 - `item-edit` does **not** add the issue to the project. `item-add` first (safe to re-run).
 - Server-side filter (github.com / GHES ≥ 3.20): `--query "is:issue -status:Done"`.
 
+## When GraphQL is rate-limited
+
+`gh issue …`, `gh project …`, `gh pr …` and `gh repo view` all use GraphQL underneath, so they fail together when its limit runs out. Its limit is shared by every session and tool on the account, and `gh api rate_limit` can report thousands of points left while calls are refused (2026-12-16) — judge from the failing response instead (`gh api -i` shows `X-RateLimit-Remaining`, `X-RateLimit-Reset`, `Retry-After`). REST has its own limit (5,000 an hour) and keeps working. apply.sh uses only these:
+
+| Instead of | REST |
+|---|---|
+| `gh issue create` | `gh api -X POST repos/O/R/issues --input body.json` (`title`, `body`, `labels`, `assignees`, `milestone` as a number) |
+| `gh issue view N` | `gh api repos/O/R/issues/N` (`state` is lower case; `parent_issue_url` names the parent) |
+| `gh issue list` | `gh api --paginate 'repos/O/R/issues?state=all&per_page=100'` (drop items with `pull_request`) |
+| `gh label list` / `create` | `gh api --paginate repos/O/R/labels` / `gh api -X POST repos/O/R/labels -f name=… -f color=…` |
+| `addSubIssue` | `gh api -X POST repos/O/R/issues/PARENT/sub_issues -F sub_issue_id=<child .id> -F replace_parent=true` |
+| `gh project item-add` | `gh api -X POST users/OWNER/projectsV2/N/items -f type=Issue -F id=<issue .id>` (`orgs/…` for an org's board). 422 "Content already exists" means it is on the board |
+| `gh project item-list` | `gh api --paginate 'users/OWNER/projectsV2/N/items?per_page=100&q=repo:O/R'` (match `content.repository_url` and `content.number`) |
+| `gh pr create` | `gh api -X POST repos/O/R/pulls -f title=… -f head=BRANCH -f base=main -F body=@body.md` |
+| `gh pr checks --watch` | `gh-ci-wait PR` (REST, 60 s or longer between reads; see the global CLAUDE.md) |
+| `gh pr merge --delete-branch` | `gh api -X PUT repos/O/R/pulls/N/merge -f merge_method=merge`, then `gh api -X DELETE repos/O/R/git/refs/heads/BRANCH` |
+
 ## Batch creation script
 
 Pattern for creating an approved tree. Write it to the scratchpad and run it, rather than issuing dozens of interactive calls.

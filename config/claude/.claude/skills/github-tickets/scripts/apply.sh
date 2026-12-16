@@ -11,6 +11,11 @@
 #   apply.sh           tickets.yml   # create, then verify and report the diff
 #   apply.sh --verify  tickets.yml   # verify an existing tree against the manifest
 #
+# Every GitHub call is REST, through scripts/ghapi.py. GraphQL's limit is shared
+# by every session on the account and ran out for an hour at a time. A rate
+# limit now stops the run with exit 75 and the time it lifts, instead of
+# reading as a wrong number or an unreachable project.
+#
 # Requires: gh, python3. Manifest schema: see references/manifest.md
 set -uo pipefail
 
@@ -23,7 +28,7 @@ for a in "$@"; do
     --check)  MODE=check ;;
     --plan)   MODE=plan ;;
     --verify) MODE=verify ;;
-    -h|--help) sed -n '2,14p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
     -*) echo "unknown option: $a" >&2; exit 2 ;;
     *) [ -z "$MANIFEST" ] || { echo "only one manifest, got: $MANIFEST $a" >&2; exit 2; }
        MANIFEST="$a" ;;
@@ -38,6 +43,42 @@ done
 # miniyaml.py sits next to this script; without this, running apply.sh from
 # anywhere but its own directory fails to import it when PyYAML is absent.
 export GT_SCRIPTS="${GT_SCRIPTS:-$(cd "$(dirname "$0")" && pwd)}"
+
+# ---- GitHub access -------------------------------------------------------------
+# api runs inside $( ), where an exit cannot stop the script, so ghapi.py writes
+# a rate limit to LIMITED and limit_stop, called in the main shell after a
+# failed call, ends the run there. Without this, a limit read as "cannot be
+# read -- check the number" and sessions went looking for a wrong number.
+LIMITED="$(mktemp -u)"
+export GT_LIMIT_FILE="$LIMITED" GT_QUIET_ERRORS=1
+api() { python3 "$GT_SCRIPTS/ghapi.py" "$@"; }
+limit_stop() {
+  if [ -s "$LIMITED" ]; then
+    echo >&2
+    cat "$LIMITED" >&2
+    echo "stopped: nothing after this point ran. Issues created so far are pinned in the manifest." >&2
+    exit 75
+  fi
+}
+jget() { python3 -c "import json,sys;d=json.load(sys.stdin);$1"; }
+# number<TAB>title per issue. The REST issue list also returns pull requests.
+issue_lines() { python3 -c '
+import json,sys
+for i in json.load(sys.stdin):
+    if "pull_request" not in i:
+        print(str(i["number"])+chr(9)+" ".join(i["title"].replace(chr(9)," ").split(chr(10))).strip())'; }
+
+# The REST path of a board depends on whether its owner is a user or an org.
+PROJ_BASE=
+# Issues this run put on the board (or found there already), one per line.
+ON_BOARD=""
+resolve_project() {
+  local owner="$PROJ_OWNER" kind
+  if [ -z "$owner" ] || [ "$owner" = "@me" ]; then owner="$(api user | jget 'print(d["login"])')" || return 1; fi
+  kind="$(api "users/$owner" | jget 'print(d["type"])')" || return 1
+  if [ "$kind" = Organization ]; then PROJ_BASE="orgs/$owner/projectsV2/$PROJ_NUM"
+  else PROJ_BASE="users/$owner/projectsV2/$PROJ_NUM"; fi
+}
 
 read_manifest() {
   python3 - "$MANIFEST" <<'PY'
@@ -153,8 +194,10 @@ REPO="$(jqp 'd["repo"]')"
 PROJ_NUM="$(jqp 'd["project_number"]')"
 PROJ_OWNER="$(jqp 'd["project_owner"]')"
 PROJ_STATE="$(jqp 'd["project_state"]')"
-[ -n "$REPO" ] || REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner 2>/dev/null || true)"
+[ -n "$REPO" ] || REPO="$(git remote get-url origin 2>/dev/null | sed -E 's#[.]git$##; s#.*[:/]([^/]+/[^/]+)$#\1#' || true)"
 [ -n "$REPO" ] || { echo "repo not set in manifest and not inside a gh repo" >&2; exit 2; }
+# The name GitHub uses now; preflight replaces it when the repo was transferred.
+CANON_REPO="$REPO"
 
 # Empty fields are written as "-" because bash collapses consecutive tabs when
 # IFS is whitespace, which silently shifts every later column. A blank issue
@@ -181,22 +224,42 @@ note_ok()   { echo "  ✓ $1"; }
 
 preflight() {
   echo "preflight:"
-  if gh auth status >/dev/null 2>&1; then note_ok "gh authenticated"; else
+  # Any REST response carries the token's scopes, so one call answers both
+  # "authenticated?" and "which scopes?".
+  local scopes
+  if scopes="$(api --scopes user)"; then note_ok "gh authenticated"; else
+    limit_stop
     note_fail "gh not authenticated — run: gh auth login"; return; fi
-
-  local scopes; scopes="$(gh auth status 2>&1 | grep -o "'[a-z:,_ ]*'" | tr -d "'" | tr ',' '\n' | tr -d ' ')"
+  scopes="$(tr ',' '\n' <<<"$scopes" | tr -d ' ')"
+  # A fine-grained or app token reports no scopes; its permissions show up as
+  # failed calls later instead.
+  if [ -z "$scopes" ]; then
+    echo "  · the token reports no scopes (fine-grained or app token); scopes not checked"
+    scopes="$(printf 'repo\nproject')"
+  fi
   if grep -qx "repo" <<<"$scopes"; then
     note_ok "scope: repo"
   else
     note_fail "scope: repo missing"
   fi
 
+  # A transferred repo answers under its new name, and the board lists it so.
+  local canon
+  if canon="$(api "repos/$REPO" | jget 'print(d["full_name"])')"; then
+    CANON_REPO="$canon"
+    [ "$canon" = "$REPO" ] || echo "  · $REPO is now $canon"
+  else
+    limit_stop
+    note_fail "repo $REPO not found"; return
+  fi
+
   if [ -n "$PROJ_NUM" ]; then
     if grep -qx "project" <<<"$scopes"; then
       note_ok "scope: project"
-      if gh project view "$PROJ_NUM" --owner "${PROJ_OWNER:-@me}" --format json >/dev/null 2>&1; then
+      if resolve_project && api "$PROJ_BASE" >/dev/null; then
         note_ok "project #$PROJ_NUM reachable"
       else
+        limit_stop
         note_fail "project #$PROJ_NUM not reachable as ${PROJ_OWNER:-@me}"
       fi
     else
@@ -223,10 +286,7 @@ preflight() {
   # Compared as plain strings in bash: awk -v rewrites backslashes and compares
   # number-like titles numerically. A failed listing must not pass as "no dups".
   local open_titles
-  if open_titles="$(gh issue list --repo "$REPO" --state open --limit 1000 \
-       --json number,title -q '.[]|"\(.number)\t\(.title)"' 2>/dev/null)"; then
-    [ "$(grep -c . <<<"$open_titles")" -ge 1000 ] &&
-      echo "  · 1000+ open issues: duplicate-title check saw only the first 1000"
+  if open_titles="$(api --paginate "repos/$REPO/issues?state=open&per_page=100" | issue_lines)"; then
     while IFS=$'\t' read -r _k _p _lv title _l _a _m issue _f; do
       [ "$issue" = "-" ] || continue
       while IFS=$'\t' read -r onum otitle; do
@@ -235,6 +295,7 @@ preflight() {
       done <<<"$open_titles"
     done <<<"$ROWS_TSV"
   else
+    limit_stop
     note_fail "cannot list open issues in $REPO — duplicate-title check did not run"
   fi
 
@@ -245,8 +306,9 @@ preflight() {
   while IFS=$'\t' read -r key _p _lv title _l _a _m issue _f; do
     [ "$issue" = "-" ] && continue
     local got
-    if ! got="$(gh issue view "$issue" --repo "$REPO" --json state,title 2>/dev/null |
-         python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["state"]+"\t"+" ".join(d["title"].replace("\t"," ").split("\n")).strip())')"; then
+    if ! got="$(api "repos/$REPO/issues/$issue" |
+         python3 -c 'import json,sys;d=json.load(sys.stdin);print(d["state"].upper()+"\t"+" ".join(d["title"].replace("\t"," ").split("\n")).strip())')"; then
+      limit_stop
       note_fail "#$issue cannot be read — check the number on '$title'"; continue
     fi
     local gstate="${got%%$'\t'*}" gtitle="${got#*$'\t'}"
@@ -265,7 +327,10 @@ preflight() {
 
   # grep -vx '-' strips the placeholder; without it a label named "-" gets created.
   local want; want="$(cut -f5 <<<"$ROWS_TSV" | tr ',' '\n' | sort -u | grep -v '^$' | grep -vx -- '-' || true)"
-  local have; have="$(gh label list --repo "$REPO" --limit 200 --json name -q '.[].name' 2>/dev/null || true)"
+  local have
+  if ! have="$(api --paginate "repos/$REPO/labels?per_page=100" | jget 'print(chr(10).join(l["name"] for l in d))')"; then
+    limit_stop; note_fail "cannot list labels in $REPO"
+  fi
   while read -r l; do
     [ -z "$l" ] && continue
     grep -qxF "$l" <<<"$have" && note_ok "label: $l" || echo "  · label: $l (will be created)"
@@ -273,8 +338,9 @@ preflight() {
 }
 
 # key, number and state of every pinned node, filled by preflight.
-PINNED="$(mktemp)"; STATE="$(mktemp)"; trap 'rm -f "$PINNED" "$STATE"' EXIT
+PINNED="$(mktemp)"; STATE="$(mktemp)"; trap 'rm -f "$PINNED" "$STATE" "$LIMITED"' EXIT
 preflight
+limit_stop
 if [ "$MODE" = check ]; then
   [ "$PREFLIGHT_FAIL" -eq 0 ] && echo "preflight OK" || echo "preflight FAILED"
   exit "$PREFLIGHT_FAIL"
@@ -313,17 +379,17 @@ if [ "$MODE" = apply ]; then
     [ -z "$l" ] && continue
     spec="$(awk -F'\t' -v n="$l" '$1==n' "$LABELS_TSV")"
     if [ -n "$spec" ]; then
-      gh label create "$l" --repo "$REPO" --color "$(cut -f2 <<<"$spec")" \
-        --description "$(cut -f3 <<<"$spec")" >/dev/null 2>&1 || true
+      color="$(cut -f2 <<<"$spec")"; desc="$(cut -f3 <<<"$spec")"
     else
-      gh label create "$l" --repo "$REPO" --color ededed >/dev/null 2>&1 || true
+      color=ededed; desc=""
     fi
+    # 422 means the label exists already, which is the state we want.
+    api -X POST "repos/$REPO/labels" --input "$(python3 -c 'import json,sys;print(json.dumps({"name":sys.argv[1],"color":sys.argv[2],"description":sys.argv[3]},ensure_ascii=False))' "$l" "$color" "$desc")" >/dev/null || true
+    limit_stop
   done < <(cut -f5 <<<"$ROWS_TSV" | tr ',' '\n' | sort -u | grep -v '^$' | grep -vx -- '-')
 fi
 
 # ---- create ------------------------------------------------------------------
-node_id() { gh api "repos/$REPO/issues/$1" -q .node_id; }
-
 if [ "$MODE" = apply ]; then
   echo; echo "creating:"
   while IFS=$'\t' read -r key parent _lv title labels assignees milestone issue _; do
@@ -336,15 +402,29 @@ if [ "$MODE" = apply ]; then
 import json,sys
 d=json.load(sys.stdin)
 print(next(r['body'] for r in d['rows'] if r['key']=='$key'))")"
-    args=(--repo "$REPO" --title "$title" --body "$body")
-    IFS=',' read -ra LS <<<"$labels";    for l in "${LS[@]}";  do [ -n "$l" ] && args+=(--label "$l"); done
-    IFS=',' read -ra AS <<<"$assignees"; for a in "${AS[@]}";  do [ -n "$a" ] && args+=(--assignee "$a"); done
-    [ -n "$milestone" ] && args+=(--milestone "$milestone")
-
-    url="$(gh issue create "${args[@]}")" || { echo "  ✗ failed: $title" >&2; break; }
-    num="${url##*/}"
+    # The manifest names a milestone by title; REST takes its number.
+    msnum=""
+    if [ -n "$milestone" ]; then
+      msnum="$(api --paginate "repos/$REPO/milestones?state=all&per_page=100" |
+        python3 -c 'import json,sys;print(next((str(m["number"]) for m in json.load(sys.stdin) if m["title"]==sys.argv[1]),""))' "$milestone")" || {
+        limit_stop; echo "  ✗ cannot list milestones in $REPO" >&2; break; }
+      [ -n "$msnum" ] || { echo "  ✗ milestone not found: $milestone" >&2; break; }
+    fi
+    payload="$(python3 -c '
+import json,sys
+t,b,l,a,m=sys.argv[1:6]
+d={"title":t,"body":b,"labels":[x for x in l.split(",") if x],"assignees":[x for x in a.split(",") if x]}
+if m: d["milestone"]=int(m)
+print(json.dumps(d,ensure_ascii=False))' "$title" "$body" "$labels" "$assignees" "$msnum")"
+    num="$(api -X POST "repos/$REPO/issues" --input "$payload" | jget 'print(d["number"])')" || {
+      limit_stop; echo "  ✗ failed: $title" >&2; break; }
     echo "  #$num $title"
     printf '%s\t%s\n' "$key" "$num" >>"$STATE"
+    # Pinned at once, so a run stopped by a limit (or anything else) can be
+    # rerun without filing this issue twice, and --verify works after the PR
+    # closes it. Numbers used to live only for one run (dotfiles#69).
+    python3 "$GT_SCRIPTS/pin.py" "$MANIFEST" "$title" "$num" ||
+      echo "  · write  issue: $num  on '$title' in the manifest by hand (title not unique there)"
   done <<<"$ROWS_TSV"
 
   # link children (needs both node IDs, so it runs after all issues exist)
@@ -354,17 +434,20 @@ print(next(r['body'] for r in d['rows'] if r['key']=='$key'))")"
     cnum="$(grep -P "^\Q$key\E\t" "$STATE" | cut -f2)"
     pnum="$(grep -P "^\Q$parent\E\t" "$STATE" | cut -f2)"
     if [ -z "$cnum" ] || [ -z "$pnum" ]; then continue; fi
-    # shellcheck disable=SC2016  # $p/$c は GraphQL 変数。シェル展開させない
-    link_err="$(gh api graphql -f query='
-      mutation($p:ID!,$c:ID!){ addSubIssue(input:{issueId:$p, subIssueId:$c, replaceParent:true}){ clientMutationId } }' \
-      -f p="$(node_id "$pnum")" -f c="$(node_id "$cnum")" 2>&1 >/dev/null)"
-    if [ -z "$link_err" ]; then
-      echo "  linked #$cnum → #$pnum"
-    elif grep -qi "duplicate sub-issues" <<<"$link_err"; then
+    # The child's record names its parent and carries the database id REST
+    # needs, so one read decides whether to link and how.
+    child="$(api "repos/$REPO/issues/$cnum" | jget 'print(str(d["id"])+chr(9)+(d.get("parent_issue_url") or "").rsplit("/",1)[-1])')" || {
+      limit_stop; echo "  ✗ link failed #$cnum → #$pnum: #$cnum cannot be read" >&2; continue; }
+    cid="$(cut -f1 <<<"$child")"; cur="$(cut -f2 <<<"$child")"
+    if [ "$cur" = "$pnum" ]; then
       # Already linked. Re-running a manifest is meant to be safe, so this is
       # not a failure -- reporting it as one trains people to ignore ✗ lines.
       echo "  linked #$cnum → #$pnum (already)"
+    elif link_err="$(GT_QUIET_ERRORS=0 api -X POST "repos/$REPO/issues/$pnum/sub_issues" \
+           --input "{\"sub_issue_id\":$cid,\"replace_parent\":true}" 2>&1 >/dev/null)"; then
+      echo "  linked #$cnum → #$pnum"
     else
+      limit_stop
       echo "  ✗ link failed #$cnum → #$pnum: $link_err" >&2
     fi
   done <<<"$ROWS_TSV"
@@ -373,9 +456,18 @@ print(next(r['body'] for r in d['rows'] if r['key']=='$key'))")"
   if [ -n "$PROJ_NUM" ]; then
     while IFS=$'\t' read -r key _p _lv _t _l _a _m _i _f; do
       num="$(grep -P "^\Q$key\E\t" "$STATE" | cut -f2)"; [ -z "$num" ] && continue
-      gh project item-add "$PROJ_NUM" --owner "${PROJ_OWNER:-@me}" \
-        --url "https://github.com/$REPO/issues/$num" >/dev/null 2>&1 \
-        && echo "  board += #$num" || echo "  ✗ board add failed #$num" >&2
+      # REST takes the issue's database id. 422 "already exists" means it is
+      # on the board, which is the state we want.
+      iid="$(api "repos/$REPO/issues/$num" | jget 'print(d["id"])')" || {
+        limit_stop; echo "  ✗ board add failed #$num: it cannot be read" >&2; continue; }
+      if out="$(api -X POST "$PROJ_BASE/items" --input "{\"type\":\"Issue\",\"id\":$iid}")"; then
+        echo "  board += #$num"; ON_BOARD="$ON_BOARD$num"$'\n'
+      elif grep -qi "already exists" <<<"$out"; then
+        echo "  board += #$num (already)"; ON_BOARD="$ON_BOARD$num"$'\n'
+      else
+        limit_stop
+        echo "  ✗ board add failed #$num" >&2
+      fi
     done <<<"$ROWS_TSV"
   fi
 fi
@@ -384,14 +476,67 @@ fi
 # This is the step whose absence let a whole tree sit off the board for a month.
 echo; echo "verify:"
 FAIL=0
+# The board is read from the project's side, once per run. The issue's own
+# projectItems came back empty for an org repo's issue on a user's board, so
+# every teasimulation issue verified as "NOT on project board".
+BOARD=""; BOARD_OK=0
+if [ -n "$PROJ_NUM" ]; then
+  if { [ -n "$PROJ_BASE" ] || resolve_project; } &&
+     BOARD="$(api --paginate "$PROJ_BASE/items?per_page=100&q=repo:$CANON_REPO" | python3 -c '
+import json,sys
+repo=sys.argv[1].lower()
+for i in json.load(sys.stdin):
+    c=i.get("content") or {}
+    if c.get("repository_url","").lower().endswith("/repos/"+repo):
+        print(str(c["number"])+chr(9)+("archived" if i.get("archived_at") else "active"))' "$CANON_REPO")"; then
+    BOARD_OK=1
+    # The item list is filtered through search, which lags a few seconds behind
+    # an add: a verify right after apply once reported the issue it had just
+    # added as missing. What this run added is on the board. These lines go
+    # last, so an archived entry from the list still wins.
+    while IFS= read -r n; do
+      [ -n "$n" ] && BOARD="$BOARD"$'\n'"$n"$'\t'active
+    done <<<"$ON_BOARD"
+  else
+    limit_stop
+    echo "  ✗ cannot read project #$PROJ_NUM — board membership not checked"; FAIL=1
+  fi
+fi
+# A node without a number is looked up by title, closed issues included: an
+# older apply.sh did not pin numbers, and once the PR closed the issues the
+# open list no longer had them. Read once, and only when needed.
+ALL_TITLES=""; ALL_READ=0; FOUND=""; FOUND_NOTE=""
+find_by_title() {
+  FOUND=""; FOUND_NOTE=""
+  if [ "$ALL_READ" -eq 0 ]; then
+    if ! ALL_TITLES="$(api --paginate "repos/$REPO/issues?state=all&per_page=100" | issue_lines)"; then
+      limit_stop; FOUND_NOTE=" (could not list the repo's issues to look it up)"; return
+    fi
+    ALL_READ=1
+  fi
+  local n=0 onum otitle
+  while IFS=$'\t' read -r onum otitle; do
+    if [ "$otitle" = "$1" ]; then n=$((n + 1)); FOUND="$onum"; fi
+  done <<<"$ALL_TITLES"
+  if [ "$n" -gt 1 ]; then FOUND=""; FOUND_NOTE=" ($n issues have this title; pin the right one with  issue: N)"; fi
+}
 while IFS=$'\t' read -r key parent _lv title labels _a _m issue _f; do
   parent="$(unblank "$parent")"; labels="$(unblank "$labels")"; issue="$(unblank "$issue")"
   num="$issue"
   [ -z "$num" ] && [ -f "$STATE" ] && num="$(grep -P "^\Q$key\E\t" "$STATE" 2>/dev/null | cut -f2 || true)"
-  if [ -z "$num" ]; then echo "  ✗ $title — no issue"; FAIL=1; continue; fi
+  found=""
+  if [ -z "$num" ]; then
+    find_by_title "$title"; num="$FOUND"
+    if [ -n "$num" ]; then
+      found="  (found by title; pin it with  issue: $num)"
+      # Recorded so this node's children can check they are linked under it.
+      printf '%s\t%s\n' "$key" "$num" >>"$STATE"
+    fi
+  fi
+  if [ -z "$num" ]; then echo "  ✗ $title — no issue$FOUND_NOTE"; FAIL=1; continue; fi
 
-  info="$(gh issue view "$num" --repo "$REPO" --json number,title,state,labels,projectItems 2>/dev/null)" || {
-    echo "  ✗ #$num unreadable"; FAIL=1; continue; }
+  info="$(api "repos/$REPO/issues/$num")" || {
+    limit_stop; echo "  ✗ #$num unreadable"; FAIL=1; continue; }
   # Set per node, so a node after a failure still reports its own ✓.
   NODE_FAIL=0
 
@@ -400,14 +545,15 @@ while IFS=$'\t' read -r key parent _lv title labels _a _m issue _f; do
   gtitle="$(python3 -c 'import json,sys;print(" ".join(json.load(sys.stdin)["title"].replace("\t"," ").split("\n")).strip())' <<<"$info")"
   [ "$gtitle" = "$title" ] || { echo "  ✗ #$num is titled '$gtitle', but the node says '$title'"; NODE_FAIL=1; }
   closed=""
-  grep -q '"state":"CLOSED"' <<<"$info" && closed=" (closed)"
+  [ "$(jget 'print(d["state"])' <<<"$info")" = closed ] && closed=" (closed)"
 
   # Names are read from the JSON: a substring match would also hit the title.
   have_labels="$(python3 -c 'import json,sys;print("\n".join(l["name"] for l in json.load(sys.stdin)["labels"]))' <<<"$info")"
-  for l in $(tr ',' ' ' <<<"$labels"); do
+  # Read line by line: a label like "help wanted" must not split in two.
+  while IFS= read -r l; do
     [ -z "$l" ] && continue
     grep -qxF -- "$l" <<<"$have_labels" || { echo "  ✗ #$num missing label $l"; NODE_FAIL=1; }
-  done
+  done < <(tr ',' '\n' <<<"$labels")
 
   if [ -n "$parent" ]; then
     pnum="$(grep -P "^\Q$parent\E\t" "$STATE" 2>/dev/null | cut -f2 || true)"
@@ -416,19 +562,21 @@ import json,sys
 d=json.load(sys.stdin)
 print(next((r['issue'] for r in d['rows'] if r['key']=='$parent'), ''))")"
     if [ -n "$pnum" ]; then
-      kids="$(gh api graphql -f query="{repository(owner:\"${REPO%%/*}\",name:\"${REPO##*/}\"){issue(number:$pnum){subIssues(first:100){nodes{number}}}}}" \
-              -q '.data.repository.issue.subIssues.nodes[].number' 2>/dev/null || true)"
-      grep -qx "$num" <<<"$kids" || { echo "  ✗ #$num not linked under #$pnum"; NODE_FAIL=1; }
+      # The child's record names its parent, so no extra call is needed.
+      got_parent="$(jget 'print((d.get("parent_issue_url") or "").rsplit("/",1)[-1])' <<<"$info")"
+      [ "$got_parent" = "$pnum" ] || { echo "  ✗ #$num not linked under #$pnum"; NODE_FAIL=1; }
     fi
   fi
 
-  if [ -n "$PROJ_NUM" ]; then
-    if grep -q '"projectItems":\[\]' <<<"$info"; then
-      echo "  ✗ #$num NOT on project board"; NODE_FAIL=1
-    fi
+  if [ -n "$PROJ_NUM" ] && [ "$BOARD_OK" -eq 1 ]; then
+    case "$(grep -P "^$num\t" <<<"$BOARD" | cut -f2 | head -1)" in
+      active) ;;
+      archived) echo "  ✗ #$num is archived on the project board"; NODE_FAIL=1 ;;
+      *) echo "  ✗ #$num NOT on project board"; NODE_FAIL=1 ;;
+    esac
   fi
   if [ "$NODE_FAIL" -eq 0 ]; then
-    echo "  ✓ #$num $title$closed"
+    echo "  ✓ #$num $title$closed$found"
   else
     FAIL=1
   fi
