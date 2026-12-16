@@ -123,6 +123,8 @@ improvement-box スキルの「振り返りの問い」に沿って挙げ、ways
 
 - 既に Issue がある不備は、その Issue にコメントする。成果物の設計についての所有者の指摘は、提案にしない。
   設計原則の仕組み(design-lenses)に渡す。渡し方は improvement-box の「Issue との分担」にある。
+- 書く前に `box.py find` で、同じ不備の提案が既にないかを探す。あれば、新しい提案を足さずに、`same_as` でその提案に
+  再発として書き足す。重複は、何度も起きた不備という優先度の情報になる。手順は improvement-box の「投入」にある。
 - 提案は 1 件 1 ファイルで書き、`box.py drop` で投入する。最後の行に出力される PR の URL を、段 4 の報告に書く。
 - 気づいた不備を、この段で CLAUDE.md やスキルに書き足さない。提案箱の解析が反映する。
 - 不備がなければ投入しない。段 4 の報告に「提案箱: なし」と書く。
@@ -136,6 +138,7 @@ for f in SKILL.md scripts/box.py; do
   gh api "repos/tapoh22334/ways-of-working/contents/pipelines/improvement-box/$f" \
     -H "Accept: application/vnd.github.raw" > "$W/$(basename "$f")"
 done
+python3 "$W/box.py" find <語>... --target <targets の値>   # 同じ不備の提案を探す
 python3 "$W/box.py" drop <提案のファイル>...
 ```
 
