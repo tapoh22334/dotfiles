@@ -20,7 +20,7 @@ check() { # $1 = allow|deny, $2 = name, $3 = command, $4 = tool_name (省略す�
   out=$(hook_input "$3" "$TMP" "$tool" | python3 "$GATE" 2>&1)
   code=$?
   if [ "$1" = deny ]; then
-    if [ "$code" -eq 0 ] && printf '%s' "$out" | grep -q '"permissionDecision": "deny"'; then
+    if [ "$code" -eq 0 ] && grep -q '"permissionDecision": "deny"' <<<"$out"; then
       pass=$((pass + 1)); echo "ok   $2"
     else
       fail=$((fail + 1)); echo "FAIL $2 (止まるはずが通った: exit=$code out=$out)"
@@ -259,7 +259,7 @@ check allow "AC-8 Bash 以外のツール" "gh pr create --body 日本語" Read
 
 # --- 通す: フック自身の失敗では止めない ---
 out=$(printf 'not json' | python3 "$GATE" 2>&1); code=$?
-if [ "$code" -ne 2 ] && ! printf '%s' "$out" | grep -q deny; then
+if [ "$code" -ne 2 ] && ! grep -q deny <<<"$out"; then
   pass=$((pass + 1)); echo "ok   AC-9 入力が壊れていても止めない"
 else
   fail=$((fail + 1)); echo "FAIL AC-9 入力が壊れていても止めない (exit=$code out=$out)"
@@ -268,8 +268,8 @@ fi
 # --- 拒否の理由に、場所と次の手順が書かれる ---
 printf '理由を見るための本文である。\n' > "$TMP/reason.md"
 out=$(hook_input "gh pr create --title t --body-file reason.md" "$TMP" Bash | python3 "$GATE")
-if printf '%s' "$out" | grep -q "$TMP/reason.md" && printf '%s' "$out" | grep -q 'ja-review スキル' \
-   && printf '%s' "$out" | grep -q 'stamp' && printf '%s' "$out" | grep -q '再実行'; then
+if grep -q "$TMP/reason.md" <<<"$out" && grep -q 'ja-review スキル' <<<"$out" \
+   && grep -q 'stamp' <<<"$out" && grep -q '再実行' <<<"$out"; then
   pass=$((pass + 1)); echo "ok   AC-11 拒否の理由に、場所と次の手順が書かれる"
 else
   fail=$((fail + 1)); echo "FAIL AC-11 拒否の理由に、場所と次の手順が書かれる (out=$out)"
