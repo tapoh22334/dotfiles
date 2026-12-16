@@ -1,0 +1,126 @@
+{
+  "id": "2026-12-16-ci-completion-misread",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/159",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": true,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "グローバルの CLAUDE.md(config/claude/.claude/CLAUDE.md)に、CI の完了をチェックの一覧で確かめる規則(0 件・時間切れ・paths で実行されない場合)と、複数の工程のコマンドを途中の失敗で止める規則(pipefail・&&・見張りを PID か印のファイルで待つ)を書き足す。触る本番ファイルは 1 つで、新しい画面やコマンドは増えない。Issue の本文に受入条件の節はなく、「直し方の案」の 4 項がそれに当たる。heavy=false は暫定裁定で、利用者は覆せる。bug=true は、提案箱の 2 件の提案(5 回の出来事)が指示の欠けによる誤動作を記録しているためである"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#159 は提案箱の棚卸しで起票済み(auto-run)。着手をコメントし、PR の Closes で閉じる"
+    },
+    {
+      "part": "systematic-debugging",
+      "why": "原因は ways-of-working の proposals/closed/2026-12-16-pr-checks-watch-empty-7756.md と 2026-12-15-pipe-tail-hides-failure-c86b.md の 5 件の記録で確定している。各出来事の根拠の行(no checks reported・timeout | tail -1・paths の絞り込み・; でつないだ投入・pgrep -f が親のシェルに一致)を読み、CLAUDE.md の現行の文(「CI の結果を見てからマージする」のみ)がどの場合を書いていないかを対応づける。指示の文書の修正のため、再現の試験は書かない"
+    },
+    {
+      "part": "doc-change",
+      "why": "CLAUDE.md の「main への取り込みは PR 経由」の CI の項を、チェックの一覧での確認・0 件の扱い・paths で実行されないときの手元の試験・待つコマンドとマージを 1 行につながない、に直す。複数の工程のコマンドの規則を、「バックグラウンドに移ったコマンド」の節の近くに新しい節として足す。待ち方(コマンドと間隔)は #156 が決めるため、`--watch` などの待つコマンドを指定しない。5 件の出来事それぞれが、新しい文のどれかで防がれることを表にして PR に書き、記述と出来事の一致を確かめる。文は ja-review にかける"
+    },
+    {
+      "part": "code-review",
+      "why": "差分を document-reviewer 相当の観点(5 件の出来事を防げるか、#156 と食い違わないか、zsh と bash で pipefail が効くか)でレビューする。zsh と bash の両方で `set -o pipefail; false | tail -1` の終了コードが 1 になることを手元で確かめる"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。PR の本文は ja-review にかけ、Closes tapoh22334/dotfiles#159 を書く。CI(.github/workflows/main.yml)のチェックを一覧で確かめ、すべて pass ならマージする(完了とする範囲はマージまで)。dotfiles の master へのマージはリリースやデプロイを起動しない。PR の前に、この作業の判断を議論のグラフ(research/history/)に記録すべきかを research-history の基準で判定し、記録するなら同じ PR に入れる"
+    },
+    {
+      "part": "safe-close",
+      "why": "#159 に、何を・なぜ直したかと PR の URL をコメントし、auto-run と auto-running のラベルを外す。worktree は issue-session gc が削除するため残す。完了報告に heavy=false の暫定裁定を書く"
+    }
+  ],
+  "skipped": [
+    {
+      "part": "tdd-change",
+      "reason": "直すのは指示の文書(CLAUDE.md)だけで、試験で確かめられるコードがない。doc-change が、記述と 5 件の出来事の対応を確かめることで代える"
+    }
+  ],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [
+    {
+      "name": "systematic-debugging",
+      "parts": [
+        "systematic-debugging"
+      ],
+      "what": "原因の仮説を立てて確かめることを繰り返す",
+      "max": 3,
+      "count": 1,
+      "done": true
+    },
+    {
+      "name": "code-review",
+      "parts": [
+        "code-review"
+      ],
+      "what": "PR の前のレビューと修正を繰り返す",
+      "max": 2,
+      "count": 2,
+      "done": true
+    }
+  ],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "完了とする範囲は PR のマージまで",
+      "origin": "owner",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/159"
+    },
+    {
+      "text": "待ち方の文は #156 と食い違わないようにする",
+      "origin": "owner",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/156#issuecomment-7759810045"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "tdd-change を doc-change で置き換えることが skipped の理由だけに書かれている",
+            "severity": "note",
+            "resolution": "skipped の理由に、doc-change が代えることを書いている。直さない"
+          },
+          {
+            "claim": "ship の why に research-history の判定が書かれていない",
+            "severity": "note",
+            "resolution": "ship の why に、議論のグラフに記録すべきかを PR の前に判定することを書き足した"
+          },
+          {
+            "claim": "heavy=false の暫定裁定が premises にない",
+            "severity": "note",
+            "resolution": "AI の判断のため premises に置かず、case.summary と Issue のコメントに記録した。完了報告にも書く"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass"
+  }
+}
