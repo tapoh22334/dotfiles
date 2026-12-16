@@ -97,7 +97,8 @@
       ],
       "what": "原因の仮説を立てて確かめることを繰り返す",
       "max": 3,
-      "count": 0
+      "count": 1,
+      "done": true
     },
     {
       "name": "code-review",
@@ -106,7 +107,7 @@
       ],
       "what": "PR の前のレビューと修正を繰り返す",
       "max": 2,
-      "count": 0
+      "count": 2
     },
     {
       "name": "vf-acceptance-run",

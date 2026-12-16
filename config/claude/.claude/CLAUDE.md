@@ -123,6 +123,11 @@ issue の作り方と、Slack で通知するかの判定は、github-tickets �
     コマンドと結果を PR に書いたあとで、マージする。0 件のままマージしてよいのは、この場合だけである。
   - PR のコンフリクトでワークフローが起動しないなら、コンフリクトを解く。0 件の理由がわからないなら、マージせずに
     利用者に渡す。
+  - CI は `gh-ci-wait <PR の番号か URL>`(dotfiles の `config/my-utils/bin`)で待つ。このコマンドは REST を 60 秒以上の
+    間隔で読み、上の完了の条件を自分で確かめる。終了コードは、0 が完了、1 が失敗、3 がチェックが 0 件、124 が時間切れである。
+    check-runs の success・neutral・skipped を pass か skipping として扱う。commit status は success だけを pass とする。
+  - `gh pr checks --watch` で待たない。GraphQL を呼び続け、全セッションが共有する GraphQL の上限を使い切るためである。
+    `gh-ci-wait` がないマシンでは、`gh api repos/<owner>/<repo>/commits/<sha>/check-runs` を 60 秒以上の間隔で読む。
 - 落ちているテストがあるときは、**変更前の baseline を測ってから**回帰か
   既存の失敗かを判定し、既存のものはその旨を明示する。混ぜて報告しない。
 - 作業を頼まれたら、push・PR 作成・CI 確認までは必ず行う。マージは戻せる場合に限って行う。
@@ -130,7 +135,8 @@ issue の作り方と、Slack で通知するかの判定は、github-tickets �
   - main へのマージが本番リリース・デプロイ・ストア提出などの戻せない処理を起動する
   - 個人以外のプロジェクトである
   - リポジトリの CLAUDE.md がマージを禁じている
-- マージは `gh pr merge --delete-branch` でマージし、head ブランチも削除する。
+- マージは `gh pr merge --delete-branch` でマージし、head ブランチも削除する。GraphQL の上限で `gh pr` が失敗したら、
+  REST で代わりにする(`PUT repos/<owner>/<repo>/pulls/<n>/merge` のあと、`DELETE repos/<owner>/<repo>/git/refs/heads/<ブランチ>`)。
 - 一般に、戻せる操作は確認なしに進めてよく、戻せない操作は利用者が行う。
 
 ## 各マシンのローカルデータは一時的なものとして扱う
