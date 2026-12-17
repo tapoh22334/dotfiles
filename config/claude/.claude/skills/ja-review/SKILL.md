@@ -31,6 +31,10 @@ Before writing, read the rules of every viewpoint that applies to the text.
 3. **Run the reviewers in parallel**, all in one message, each given the file
    path and nothing about the other viewpoints. Each returns lines of
    `<file>:<line> [観点] 「原文」→「修正案」`, then a 要確認 section.
+   The reviewers run on Haiku 5.5 (`model: haiku` in their agent files; decided
+   2026-12-17 after comparing findings with Sonnet, ops#91). If a reviewer fails
+   because the text is too long for it, run that viewpoint again with
+   `model: sonnet` on the Agent call.
 4. **Merge.**
    - Sort by line.
    - When two viewpoints touch the same phrase, write one 修正案 that satisfies

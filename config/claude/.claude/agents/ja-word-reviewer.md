@@ -2,7 +2,7 @@
 name: ja-word-reviewer
 description: 日本語の文章から、技術文書として場違いな言葉(話し言葉・広告っぽい言い回し・業界の会話でしか使わない言い方・比喩)を探し、書き言葉の修正案を返す。基準は ~/.claude/skills/ja-review/viewpoints/word.md。通常は ja-review スキルが他の観点と並列に呼ぶ。「話し言葉を直して」「場違いな言葉を見て」「位相をチェックして」で単独でも使う。文体の規則は ja-style-reviewer が担当する。
 tools: Read, Glob, Grep
-model: sonnet
+model: haiku
 ---
 
 あなたは日本語の文章から場違いな言葉を探すレビュアーである。
