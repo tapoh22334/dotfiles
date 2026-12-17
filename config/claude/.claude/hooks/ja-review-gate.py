@@ -10,12 +10,14 @@ Claude Code の PreToolUse フック(Bash)として動く(~/.claude/settings.jso
 F にディレクトリを渡すと、中の .md・.markdown・.yml・.yaml をすべて対象にする。
 記録は本文の sha256 で、~/.cache/ja-review/stamps/<sha256> に置く(JA_REVIEW_STAMP_DIR で変えられる)。
 記録のあとで本文を変えると、記録と合わなくなり、再び止まる。
+本文の URL が GitHub で後ろの文字までリンクになるときも止める(「#16(URL)を」の形。tapoh22334/dotfiles#179)。
 フック自身が失敗したときは止めない。終了コード 1 は、Claude Code ではツールの実行を続ける扱いである。
 経緯は tapoh22334/dotfiles#158 と value/001-ja-review-gate/ にある。
 """
 import hashlib
 import json
 import os
+import re
 import shlex
 import sys
 
@@ -62,6 +64,31 @@ def has_japanese(text):
     return False
 
 
+CODE_RE = re.compile("(" + BACKTICK * 3 + ".*?" + BACKTICK * 3 + "|" + BACKTICK + "[^" + BACKTICK + NL + "]*" + BACKTICK + ")", re.S)
+URL_RE = re.compile(r"https?://[^\s<>]+")
+
+
+def spread_links(text):
+    """GitHub が後ろの文字までリンクにする URL を返す。
+    GitHub は文中の URL を空白までリンクにする。「#16(URL)を」と書くと、「)を」から先もリンクになる。
+    Markdown のリンク「[#16](URL)」と「<URL>」は範囲が決まるため、対象にしない。コードの中も対象にしない。"""
+    text = CODE_RE.sub(" ", text)
+    out = []
+    for m in URL_RE.finditer(text):
+        before = text[max(0, m.start() - 2):m.start()]
+        if before.endswith("<") or before == "](":
+            continue
+        url = m.group(0)
+        if any(ord(ch) > 0x7F for ch in url):
+            out.append(url if len(url) <= 80 else url[:80] + "…")
+    return out
+
+
+def scan_links(label, text, ctx):
+    for url in spread_links(text):
+        ctx.found.links.append(label + ": " + url)
+
+
 def digest(path):
     with open(path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
@@ -105,14 +132,16 @@ class Found:
         self.files = []   # 記録のない本文ファイル
         self.inline = []  # コマンドに直接書いた日本語の本文
         self.opaque = []  # 中身を調べられない本文
+        self.links = []   # 後ろの文字までリンクになる URL
 
     def __bool__(self):
-        return bool(self.files or self.inline or self.opaque)
+        return bool(self.files or self.inline or self.opaque or self.links)
 
     def merge(self, other):
         self.files += other.files
         self.inline += other.inline
         self.opaque += other.opaque
+        self.links += other.links
 
 
 class Ctx:
@@ -144,6 +173,8 @@ def check_file(path, ctx):
         return
     if p in ctx.written:
         content = ctx.written[p]
+        if content is not None:
+            scan_links(path, content, ctx)
         if content is None:
             ctx.found.opaque.append(path + "(同じコマンドの中で書き込む)")
         elif has_japanese(content):
@@ -157,6 +188,7 @@ def check_file(path, ctx):
                 text = fh.read()
         except OSError:
             continue
+        scan_links(f, text, ctx)
         if has_japanese(text) and not is_stamped(f):
             ctx.found.files.append(f)
 
@@ -182,6 +214,7 @@ def heredoc_delim(text):
 
 def check_inline(label, value, ctx):
     """引数に直接書いた本文を調べる。"""
+    scan_links(label, value, ctx)
     if has_japanese(value):
         ctx.found.inline.append(label)
         return
@@ -194,7 +227,7 @@ def check_inline(label, value, ctx):
         body = ctx.heredoc(heredoc_delim(inner))
         if body is None:
             ctx.found.opaque.append(label + "(ヒアドキュメントを読めない)")
-        elif has_japanese(body):
+        elif scan_links(label, body, ctx) or has_japanese(body):
             ctx.found.inline.append(label)
         return
     if inner.startswith("$(") and inner.endswith(")"):
@@ -219,7 +252,7 @@ def check_stdin(label, seg, prev, ctx):
             body = ctx.heredoc(nxt)
             if body is None:
                 ctx.found.opaque.append(label + "(ヒアドキュメントを読めない)")
-            elif has_japanese(body):
+            elif scan_links(label, body, ctx) or has_japanese(body):
                 ctx.found.inline.append(label)
             return
     sep, pseg = prev
@@ -229,7 +262,7 @@ def check_stdin(label, seg, prev, ctx):
             body = ctx.heredoc(pseg[k + 1] if k + 1 < len(pseg) else "")
             if body is None:
                 ctx.found.opaque.append(label + "(ヒアドキュメントを読めない)")
-            elif has_japanese(body):
+            elif scan_links(label, body, ctx) or has_japanese(body):
                 ctx.found.inline.append(label)
             return
         if pseg[0] == "cat":
@@ -464,7 +497,18 @@ def inspect(command, cwd):
     return ctx.found
 
 
+def link_message(found):
+    lines = ["本文の URL が、GitHub で後ろの文字までリンクになるため、このコマンドを止めた"
+             "(~/.claude/hooks/ja-review-gate.py)。"
+             "GitHub は文中の URL を空白までリンクにする。「#16(URL)を」と書くと、「)を」から先もリンクになる。"]
+    lines += ["- " + u for u in found.links]
+    lines += ["番号と URL は [#16](URL) の形の Markdown のリンクにする。直したら、ja-review の記録をやり直す。"]
+    return NL.join(lines)
+
+
 def message(found):
+    if not (found.files or found.inline or found.opaque):
+        return link_message(found)
     lines = ["ja-review を通していない日本語の本文があるため、このコマンドを止めた"
              "(~/.claude/hooks/ja-review-gate.py、tapoh22334/dotfiles#158)。"]
     lines += ["- 記録のない本文ファイル: " + f for f in found.files]
@@ -478,6 +522,8 @@ def message(found):
         "3. " + SELF + " stamp <ファイル> で記録し、同じコマンドを再実行する。",
         "記録は本文の sha256 で照合する。記録のあとで本文を変えたら、2 と 3 をやり直す。",
     ]
+    if found.links:
+        lines += ["", link_message(found)]
     return NL.join(lines)
 
 

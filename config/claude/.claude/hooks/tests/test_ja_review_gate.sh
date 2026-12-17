@@ -275,6 +275,18 @@ else
   fail=$((fail + 1)); echo "FAIL AC-11 拒否の理由に、場所と次の手順が書かれる (out=$out)"
 fi
 
+# --- 止める: GitHub で後ろの文字までリンクになる URL(dotfiles#179)。記録があっても止める ---
+printf '#16(https://github.com/o/r/issues/16)を直す。\n' > "$TMP/spread.md"
+stamp "$TMP/spread.md"
+check deny "#179 括弧の URL の直後に日本語が続く" "gh issue create --title t --body-file spread.md"
+check deny "#179 直接書いた本文の URL の直後に英数字でない文字が続く" "gh issue comment 1 --body 'see https://example.com/a→next'"
+# shellcheck disable=SC2016  # バッククォートは本文の Markdown のコードで、ここでは展開しない
+printf '[#16](https://github.com/o/r/issues/16)を直す。<https://example.com/x>を見る。`#16(https://x.example/1)を`\n' > "$TMP/linked.md"
+stamp "$TMP/linked.md"
+check allow "#179 Markdown のリンク・山括弧・コードの中の URL" "gh issue create --title t --body-file linked.md"
+printf 'See #16 (https://github.com/o/r/issues/16) for details.\n' > "$TMP/spaced.md"
+check allow "#179 URL の後ろが空白" "gh issue create --title t --body-file spaced.md"
+
 # --- 記録の確認 ---
 if python3 "$GATE" check "$TMP/report/README.md" >/dev/null && ! python3 "$GATE" check "$TMP/ja.md" >/dev/null; then
   pass=$((pass + 1)); echo "ok   AC-10 check が記録の有無を終了コードで返す"

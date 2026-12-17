@@ -1,0 +1,17 @@
+repo: tapoh22334/dotfiles
+project:
+  number: 4
+  owner: tapoh22334
+tasks:
+  - issue: 179
+    title: GitHub に書く本文で、URL のリンクが後ろの日本語まで広がらないようにする
+    labels: [kind::bug]
+    body: |
+      ## やること
+      CLAUDE.md の決まりは、issue の番号のあとに `#16(URL)` の形で URL を添えるよう求めている。GitHub は文中の URL を空白までリンクにするため、`(URL)を進めるため、…` のように後ろの日本語までリンクになる。[business#108](https://github.com/teasimulation/business/issues/108) で起きた。
+
+      GitHub に書く本文では `[#16](URL)` の形にするよう決まりを直す。それでも表示が乱れる本文は、ja-review-gate.py のフックで止める。
+
+      ## 完了条件
+      - [ ] CLAUDE.md の決まりに、GitHub に書く本文での書き方が書かれている
+      - [ ] 日本語まで広がる URL を含む本文を、ja-review-gate.py が止める。test_ja_review_gate.sh で確かめる

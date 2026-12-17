@@ -44,6 +44,9 @@ github-tickets スキルに従う。Backlog.md(`backlog/` ディレクトリ)は
 例:#16(https://github.com/teasimulation/desktop-pet/issues/16)。番号だけでは、
 どのリポジトリのものかが読み手にわからず、開くのにも手間がかかるためである。
 返答・報告・issue や PR の本文・コメントのどれにも適用する。
+GitHub に書く本文(issue・PR・コメント・研究の報告)では、`[#16](URL)` の形の Markdown のリンクにする。
+GitHub は文中の URL を空白までリンクにするため、`#16(URL)を` と書くと、後ろの日本語までリンクになる。
+ja-review-gate.py のフックは、この形の本文を止める。
 
 ## 非公開リポジトリは Organization「teasimulation」に置く
 
