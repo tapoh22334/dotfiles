@@ -54,6 +54,14 @@ jobs:
       - name: setup-secret-guard.sh の回帰テスト
         run: bash scripts/tests/test_setup_secret_guard.sh
 
+  # issue-session が worktree を作る前に、元の clone で秘密の検出を登録するかを検査する(dotfiles#170)
+  issue-session:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: ensure_secret_guard の回帰テスト
+        run: bash config/issue-session/tests/test_ensure_secret_guard.sh
+
   # github-tickets の apply.sh を、偽の gh で検査する(GitHub には接続しない)
   github-tickets:
     runs-on: ubuntu-latest

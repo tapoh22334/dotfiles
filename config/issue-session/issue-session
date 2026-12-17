@@ -91,6 +91,24 @@ find_clone() {
   echo "$d"
 }
 
+# clone が秘密の検出の仕組み(scripts/setup-secret-guard.sh)を持つなら、フックとフィルタの登録を確かめる。
+# 登録がないと、その clone から作る worktree のコミットがローカルの gitleaks を通らずに push される(dotfiles#170)。
+# worktree は clone の設定を共有するので、worktree を作る前に clone で登録する。フィルタは checkout の時点で要る。
+# 確かめるのは clone の設定(--local)だけである。~/.gitconfig にある値で、clone の登録の欠けを見逃さないためである。
+secret_guard_ok() {
+  [ -n "$(git -C "$1" config --local --get core.hooksPath)" ] &&
+    [ -n "$(git -C "$1" config --local --get filter.strip-claude-env.clean)" ]
+}
+
+ensure_secret_guard() {
+  local clone="$1" setup="$1/scripts/setup-secret-guard.sh"
+  [ -f "$setup" ] || return 0
+  secret_guard_ok "$clone" && return 0
+  log "$clone にフックかフィルタの登録がない。setup-secret-guard.sh を実行する"
+  bash "$setup" >&2 || die "$clone で setup-secret-guard.sh が失敗した"
+  secret_guard_ok "$clone" || die "$clone で setup-secret-guard.sh を実行したが、フックかフィルタが登録されていない"
+}
+
 # Issue の本文が書く「完了とする範囲」を出す。なければ空。書き方は次の 2 つを受け付ける。
 #   見出し:「## 完了とする範囲」の節(次の見出しまで)
 #   1 行 :「完了とする範囲:マージまで。…」(~/.claude/CLAUDE.md の例の書き方)
@@ -159,6 +177,12 @@ cmd_start() {
   trap '[ "${START_OK:-0}" = 1 ] || rm -rf "${START_DIR:?}"' EXIT
 
   clone=$(find_clone "$repo")
+  if ! (ensure_secret_guard "$clone"); then
+    # tick が同じ失敗を繰り返さないよう、auto-run を外して利用者に知らせる
+    gh issue edit "$num" -R "$repo" --remove-label "$L_REQ" >/dev/null || true
+    gh issue comment "$num" -R "$repo" --body "issue-session がセッションを起動しなかった。元の clone \`$clone\` に、秘密の検出のフックかフィルタを登録できなかった。nuc11 の journalctl --user -u issue-session を確かめ、\`$clone/scripts/setup-secret-guard.sh\` を実行してから $L_REQ を付け直す。" >/dev/null || true
+    die "$clone の秘密の検出の登録を確かめられなかった($repo#$num)"
+  fi
   name="${repo#*/}"
   wt="$WORK_ROOT/$name-issue$num"
   branch="issue/$num"
@@ -325,6 +349,9 @@ cmd_status() {
     printf '%s#%s\t%s\t%s\t%s\t[%s]\n' "$REPO" "$NUM" "$STARTED" "$TOWER_ID" "$WORKTREE" "$labels"
   done
 }
+
+# 試験が関数だけを読み込めるよう、source されたときは実行しない
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 mkdir -p "$STATE_DIR"
 case "${1:-}" in
