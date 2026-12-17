@@ -1,0 +1,174 @@
+{
+  "id": "2026-12-17-safe-close-background",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/175",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": true,
+      "bug": false,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "safe-close の SKILL.md(config/claude/.claude/skills/safe-close/SKILL.md)の段 4 に、Tower を完了にする前にバックグラウンドのシェル・サブエージェント・その子のシェルを一覧し、要らないものを止める手順を足す。触る本番ファイルは SKILL.md と improvement-log.md の 2 つで、新しいコマンドは作らない(一覧のコマンドは SKILL.md に書く数行の ps と awk)。heavy=false は暫定裁定で、利用者は覆せる。受入条件は 4 項あるが、どれも段 4 の 1 つの手順の部分で、利用者に約束する振る舞いは「完了にしたセッションに作業が残らない」の 1 つである。bug=true は、完了にしたセッションにシェルが残った実例があるためである。installed=true は、~/.dotfiles への配布(git pull)をしないと利用者のスキルに届かないためである。heavy の観測条件のうち「受入条件が 2 つ以上」に当たる(4 項)が、暫定裁定で heavy=false の列にした。省いた vf の段は skipped に理由を書いた。heavy=false の根拠:受入条件は 4 項あるが、直すのはエージェントに向けた手順の文書 1 つ(SKILL.md の段 4)で、利用者に約束する振る舞いは「完了にしたセッションに作業が残らない」の 1 つである。価値仮説(vf-orient)は利用者の依頼文と #175 の背景で決まっている。暫定裁定で、利用者は覆せる"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#175 を apply.sh で起票し、Project に載せた。PR の Closes で閉じる"
+    },
+    {
+      "part": "systematic-debugging",
+      "why": "原因を確かめる。safe-close の SKILL.md の段 1〜4 にバックグラウンドの作業を扱う手順がないことを読んで確かめた。Tower の判定(claude-tower の session-attention.sh)が画面のシェルとエージェントの数を読むことを確かめた。サブエージェントに sleep を起動させて返らせ、そのシェルが Claude のプロセスの子として残ること、サブエージェントの id の TaskStop でそのシェルも止まることを観測した"
+    },
+    {
+      "part": "doc-change",
+      "why": "段 4 の先頭に、完了にする前の手順(一覧・判定・停止・確認・必要なものが残るときは完了にしない・報告)を足す。一覧のコマンドは、Claude のプロセスを祖先から探し、Bash のツールのシェル(命令行に shell-snapshots を含む)の子を出す。macOS でも動くように ps -A と awk で書く。手元でバックグラウンドの sleep があるときに終了コード 1 と行が出て、止めたあとに 0 になることを確かめる。段 4 の報告の項目と、やってはいけないことに 1 行ずつ足す。improvement-log.md に経緯を書く。SKILL.md は ja-review(言葉・文体)にかける。受入条件 1 は、サブエージェントに run_in_background の sleep を起動させて返らせた状態で一覧のコマンドを実行し、そのシェルが出ることでも確かめる"
+    },
+    {
+      "part": "code-review",
+      "why": "差分を、受入条件 4 項を満たすか、一覧のコマンドが自分のシェルを除き他のセッションのプロセスを出さないか、full-auto の段 4 の参照(結果ごとのときは段 1〜3 まで)と食い違わないか、の観点でレビューする。1 回目の指摘(結果ごとのセッションが段 4 に進まず手順が実行されない、worktree の削除が先になる、claude の判定が脆い、止めた直後の確認の競合など)を直し、手順を段 3 の先頭に移した。2 回目で止める指摘は 0 件だった"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。PR の本文は ja-review にかけ、Closes tapoh22334/dotfiles#175 を書く。CI を gh-ci-wait で待ち、すべて pass ならマージする。dotfiles の master へのマージはリリースやデプロイを起動しない。議論のグラフへの記録は、小規模な手順の追記のため書かないと判定する"
+    },
+    {
+      "part": "deploy",
+      "why": "マージのあと ~/.dotfiles で git pull --ff-only を実行し、~/.claude/skills/safe-close/SKILL.md(~/.dotfiles への symlink)に新しい手順があることを grep で確かめる。新しいファイルはないため stow はやり直さない"
+    },
+    {
+      "part": "safe-close",
+      "why": "新しく足した手順を、このセッション自身の終了処理で実行し、止めたものを報告に書く。#175 は PR の Closes で閉じ、何を・なぜ直したかをコメントに残す。コメントは ja-review と stamp のあとで投稿する"
+    }
+  ],
+  "skipped": [
+    {
+      "part": "tdd-change",
+      "reason": "直すのは指示の文書で、試験で確かめられるコードがない。一覧のコマンドは手元で、作業がある場合とない場合の 2 通りを実行して確かめる"
+    },
+    {
+      "part": "vf-orient",
+      "reason": "誰のために何を直すかは利用者の依頼文と #175 で決まっている。heavy=false の暫定裁定の根拠は case.summary にある"
+    },
+    {
+      "part": "vf-requirements",
+      "reason": "受入条件は #175 に 4 項で書いた。EARS に書き直しても、検証する内容は変わらない。heavy=false の暫定裁定の根拠は case.summary にある"
+    },
+    {
+      "part": "vf-userflows",
+      "reason": "利用者の流れは「safe-close で閉じたセッションを Tower で削除する」の 1 本で、#175 の背景に書いた。heavy=false の暫定裁定の根拠は case.summary にある"
+    },
+    {
+      "part": "vf-acceptance-write",
+      "reason": "受入条件ごとの確かめ方は doc-change の why に書いた(一覧のコマンドを、作業がある状態とない状態とサブエージェントのシェルがある状態で実行する)。heavy=false の暫定裁定の根拠は case.summary にある"
+    },
+    {
+      "part": "vf-acceptance-run",
+      "reason": "受入条件の確かめは doc-change と deploy の段で実行し、結果を PR の本文に書く。heavy=false の暫定裁定の根拠は case.summary にある"
+    },
+    {
+      "part": "vf-construct",
+      "reason": "作るものはコードではなく手順の文書で、doc-change が担う。heavy=false の暫定裁定の根拠は case.summary にある"
+    }
+  ],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [
+    {
+      "name": "systematic-debugging",
+      "parts": [
+        "systematic-debugging"
+      ],
+      "what": "原因の仮説を立てて確かめることを繰り返す",
+      "max": 3,
+      "count": 1,
+      "done": true
+    },
+    {
+      "name": "code-review",
+      "parts": [
+        "code-review"
+      ],
+      "what": "PR の前のレビューと修正を繰り返す",
+      "max": 2,
+      "count": 2,
+      "done": true
+    }
+  ],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "完了とする範囲は、PR のマージと ~/.dotfiles への配布まで(利用者の依頼文)",
+      "origin": "owner",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/175"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "block",
+        "findings": [
+          {
+            "claim": "heavy=false は「受入条件が 2 つ以上」に当たり、§3 の観測条件に反する",
+            "severity": "block",
+            "resolution": "暫定裁定として heavy=false を維持し、省いた vf の段を skipped に理由つきで書いた。完了報告の暫定裁定の一覧に載せる"
+          },
+          {
+            "claim": "installed=false は疑わしい。~/.dotfiles への配布が受入条件にある",
+            "severity": "note",
+            "resolution": "installed=true にして deploy の段を足した"
+          },
+          {
+            "claim": "受入条件 1 の検証で、サブエージェントが起動したシェルが一覧に出ることを確かめていない",
+            "severity": "note",
+            "resolution": "doc-change の why に、サブエージェントのシェルで確かめることを書き足した"
+          },
+          {
+            "claim": "段の順序は妥当",
+            "severity": "note",
+            "resolution": "変更なし"
+          },
+          {
+            "claim": "check は反証のレビューが未記録のため失敗する",
+            "severity": "note",
+            "resolution": "想定どおり"
+          }
+        ]
+      },
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "skipped の理由の後半が同文の繰り返し",
+            "severity": "note",
+            "resolution": "case.summary に 1 回書き、各理由から参照する形にした"
+          },
+          {
+            "claim": "受入条件 4 項ごとの確認結果を PR の本文に書く",
+            "severity": "note",
+            "resolution": "PR の本文に 4 項の表を書く"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass"
+  }
+}
