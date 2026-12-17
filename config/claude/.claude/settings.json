@@ -67,7 +67,20 @@
   },
   "enabledPlugins": {
     "superpowers@claude-plugins-official": true,
-    "academic-research-skills@academic-research-skills": true
+    "academic-research-skills@academic-research-skills": false
+  },
+  "skillOverrides": {
+    "ship-local": "user-invocable-only",
+    "steward": "user-invocable-only",
+    "summarize": "name-only",
+    "speckit-git-initialize": "name-only",
+    "keybindings-help": "name-only",
+    "fewer-permission-prompts": "name-only",
+    "claude-approvals": "name-only",
+    "eval-builder": "name-only",
+    "run": "name-only",
+    "plugin-authoring": "name-only",
+    "simplify": "name-only"
   },
   "extraKnownMarketplaces": {
     "academic-research-skills": {
