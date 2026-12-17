@@ -41,7 +41,14 @@ if (ensure_secret_guard "$tmp/main") 2>/dev/null; then
   fail "登録されないまま ensure_secret_guard が成功した"
 fi
 
-# 4. setup-secret-guard.sh を持たない clone(dotfiles 以外)は、そのまま通る
+# 4. 全体の設定(~/.gitconfig)にある値では、clone の登録の欠けを見逃さない
+git -C "$tmp/main" config --unset-all filter.strip-claude-env.clean || true
+printf '[core]\n\thooksPath = .githooks\n[filter "strip-claude-env"]\n\tclean = cat\n' >"$tmp/global.gitconfig"
+if (GIT_CONFIG_GLOBAL="$tmp/global.gitconfig" ensure_secret_guard "$tmp/main") 2>/dev/null; then
+  fail "全体の設定の値で、clone の登録の欠けを見逃した"
+fi
+
+# 5. setup-secret-guard.sh を持たない clone(dotfiles 以外)は、そのまま通る
 git init -q "$tmp/other"
 (ensure_secret_guard "$tmp/other") 2>/dev/null || fail "仕組みを持たない clone で失敗した"
 

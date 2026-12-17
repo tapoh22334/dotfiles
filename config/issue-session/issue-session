@@ -94,9 +94,10 @@ find_clone() {
 # clone が秘密の検出の仕組み(scripts/setup-secret-guard.sh)を持つなら、フックとフィルタの登録を確かめる。
 # 登録がないと、その clone から作る worktree のコミットがローカルの gitleaks を通らずに push される(dotfiles#170)。
 # worktree は clone の設定を共有するので、worktree を作る前に clone で登録する。フィルタは checkout の時点で要る。
+# 確かめるのは clone の設定(--local)だけである。~/.gitconfig にある値で、clone の登録の欠けを見逃さないためである。
 secret_guard_ok() {
-  [ -n "$(git -C "$1" config --get core.hooksPath)" ] &&
-    [ -n "$(git -C "$1" config --get filter.strip-claude-env.clean)" ]
+  [ -n "$(git -C "$1" config --local --get core.hooksPath)" ] &&
+    [ -n "$(git -C "$1" config --local --get filter.strip-claude-env.clean)" ]
 }
 
 ensure_secret_guard() {
