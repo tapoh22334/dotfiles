@@ -1,0 +1,126 @@
+{
+  "id": "2026-12-17-auto-mode-literal-script",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/171",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": true,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "full-auto の SKILL.md(config/claude/.claude/skills/full-auto/SKILL.md)の §3 に、auto mode では Agent などの外へ送る呼び出しと保護されたファイルへの書き込みを、値をすべて書いたツールの呼び出しだけのスクリプトに分ける手順と、${ を含む文字列の渡し方を足す。触る本番ファイルは 1 つ(と improvement-log.md)で、新しい画面やコマンドは増えない。heavy=false は暫定裁定で、利用者は覆せる。bug=true は、提案箱の提案(起きた回数 3)が手順の欠けによる失敗を記録しているためである。新しい振る舞いの約束には当たらない(エージェントに向けた手順の追記で、利用者に約束する振る舞いは変わらない)。受入条件の節は Issue になく、直し方の案の 2 項は 1 つの節に収まる"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#171 は提案箱の解析で起票済み(auto-run)。着手をコメントし、PR の Closes で閉じる"
+    },
+    {
+      "part": "systematic-debugging",
+      "why": "原因は ways-of-working の proposals/closed/2026-12-16-auto-mode-agent-literal-script-09e7.md の 3 件の記録で確定している。拒否の文(「a script that has nothing but tool calls, with every value written out」)と、拒否された形(write と Agent の混在、edit の一括の形、テンプレート文字列の ${、後続の文)を対応づけ、full-auto の現行の §3 がどれも書いていないことを確かめる。指示の文書の修正のため、再現の試験は書かない"
+    },
+    {
+      "part": "doc-change",
+      "why": "full-auto の §3 の表の下に、auto mode でのスクリプトの分け方(準備・値の確認・外へ送る呼び出し・保護されたファイルの書き込みを別のスクリプトにする、値はすべて書く、${ は二重引用符の文字列で渡す、edit の一括の形を使わない、結果を見るのは次のスクリプト)を足す。アンチパターン表に 1 行を足す。improvement-log.md に経緯を書く。3 件の出来事それぞれが新しい文のどれかで防がれることを PR に表で書く。SKILL.md は保護されたファイルのため、書き込みはこの手順そのものに従う(tools.Edit を値をすべて書いたスクリプトで呼ぶ)"
+    },
+    {
+      "part": "code-review",
+      "why": "差分を、3 件の出来事を防げるか、REPL の説明にある実際の規則(auto mode の段落)と食い違わないか、最後の行に結果を扱う 1 式を置いてよいという例外を誤って禁じていないか、の観点でレビューする"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。PR の本文は ja-review にかけ、Closes tapoh22334/dotfiles#171 を書く。CI(.github/workflows/main.yml)を gh-ci-wait で待ち、すべて pass ならマージする(完了とする範囲はマージまで)。dotfiles の master へのマージはリリースやデプロイを起動しない。議論のグラフへの記録は、小規模な文書の修正のため書かないと判定する"
+    },
+    {
+      "part": "safe-close",
+      "why": "#171 に、何を・なぜ直したかと PR の URL をコメントし、auto-run と auto-running のラベルを外す。コメントの本文はファイルに書き、ja-review のあとで ja-review-gate.py stamp で記録してから投稿する。worktree は issue-session gc が削除するため残す(起動の依頼文の指示)。完了報告に heavy=false の暫定裁定を書く"
+    }
+  ],
+  "skipped": [
+    {
+      "part": "tdd-change",
+      "reason": "直すのは指示の文書(SKILL.md)だけで、試験で確かめられるコードがない。doc-change が、記述と 3 件の出来事の対応を確かめることで代える"
+    }
+  ],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [
+    {
+      "name": "systematic-debugging",
+      "parts": [
+        "systematic-debugging"
+      ],
+      "what": "原因の仮説を立てて確かめることを繰り返す",
+      "max": 3,
+      "count": 1,
+      "done": true
+    },
+    {
+      "name": "code-review",
+      "parts": [
+        "code-review"
+      ],
+      "what": "PR の前のレビューと修正を繰り返す",
+      "max": 2,
+      "count": 1,
+      "done": true
+    }
+  ],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "完了とする範囲は PR のマージまで(提案箱の解析が起票した Issue の本文。利用者が auto-run を付けて実行を頼んだ)",
+      "origin": "session",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/171"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "worktree を gc に任せるのは、セッションがマージする場合の CLAUDE.md の規則と食い違う",
+            "severity": "note",
+            "resolution": "issue-session の起動の依頼文が「worktree は削除しない。issue-session gc が削除する」と指示しているため、それに従う。why に出どころを書き足した"
+          },
+          {
+            "claim": "premises の origin を owner にしているが、Issue は提案箱の解析が起票した",
+            "severity": "note",
+            "resolution": "origin を session にし、出どころを text に書いた"
+          },
+          {
+            "claim": "heavy=false の根拠に、新しい振る舞いの約束と受入条件の数の検討がない",
+            "severity": "note",
+            "resolution": "case.summary に 2 つの条件に当たらない理由を書き足した"
+          },
+          {
+            "claim": "safe-close のコメントの ja-review と stamp が書かれていない",
+            "severity": "note",
+            "resolution": "safe-close の why に書き足した"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass"
+  }
+}
