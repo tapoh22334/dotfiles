@@ -128,7 +128,6 @@
         "vf-construct": "実装を差し替え可能な外部エンジンへ委譲する",
         "vf-acceptance": "受入シナリオを実行し価値の実現を判定する",
         "vf-trace": "要求から結果までの鎖を辿り穴を列挙する",
-        "vf-retro": "工程自体を検査し、効かない工程を外す候補にする",
         "speckit-constitution": "spec-kit のプロジェクト憲章を作る",
         "speckit-specify": "自然言語から仕様を起こす",
         "speckit-clarify": "仕様の曖昧な箇所を質問で詰める",

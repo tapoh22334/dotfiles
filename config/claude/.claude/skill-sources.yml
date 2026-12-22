@@ -28,8 +28,7 @@ sources:
       vf-construct: pipelines/value-forge/skills/vf-construct
       vf-acceptance: pipelines/value-forge/skills/vf-acceptance
       vf-trace: pipelines/value-forge/skills/vf-trace
-      vf-retro: pipelines/value-forge/skills/vf-retro
-    skills: [expert-coverage, marketing-knowledge, research-team, research-history, vf-pipeline, vf-orient, vf-articulate, vf-requirements, vf-userflows, vf-harness, vf-construct, vf-acceptance, vf-trace, vf-retro]
+    skills: [expert-coverage, marketing-knowledge, research-team, research-history, vf-pipeline, vf-orient, vf-articulate, vf-requirements, vf-userflows, vf-harness, vf-construct, vf-acceptance, vf-trace]
 
   - name: compute
     repo: tapoh22334/compute
