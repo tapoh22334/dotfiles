@@ -189,10 +189,23 @@ If the user handed you a plan or doc, read it fully. The decomposition should re
 
 ### 2. Take the structured tree, show it, then wait
 
-**REQUIRED INPUT:** the output of the structuring-work skill — its 検査表, the tree,
-and the 保留 list. If the request arrives as raw items (a plan, 残件, a Backlog.md
-export), run structuring-work first; do not slice the tree here. This skill does not
-change levels, merge, or drop nodes — it registers what structuring-work produced.
+**One standalone item** (a bug, a chore, a single change, an idea) needs no tree, so
+do not open structuring-work for it. Write this one line where the work is recorded,
+then go to step 3 with a one-node `tasks:` manifest:
+
+```
+検査: 題名は単独で読める成果 ✓ / 他者の承認待ちではない ✓ / 前提が外に残っていない ✓ / 完了条件を今書ける ✓ / 既存の Issue と重複しない ✓
+```
+
+Any ✗ means it is not ready as a plain Task: fix the title, comment on the existing
+issue, or file it with `idea` and the condition that would start it. An `idea` skips the
+完了条件 check. If the item turns out to need two or more tickets, use structuring-work.
+
+**Two or more items, or any parent and child — REQUIRED INPUT:** the output of the
+structuring-work skill — its 検査表, the tree, and the 保留 list. If the request arrives
+as raw items (a plan, 残件, a Backlog.md export), run structuring-work first; do not
+slice the tree here. This skill does not change levels, merge, or drop nodes — it
+registers what structuring-work produced.
 
 Show the tree with titles and one-line intents before creating anything, and ask
 for approval.

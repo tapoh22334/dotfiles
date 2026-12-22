@@ -232,6 +232,14 @@
 - **修正**: preflight で pin した番号ごとに題名と状態を取得し、題名が違えば失敗にする。状態は plan と verify で `(closed)` として示す。閉じた親の下の新しい節には警告を出す。子を持たない規則を pin した節にも適用する。verify は節ごとの NODE_FAIL で ✓ を判定し、題名も照合する。
 - **回帰**: `tests/test_apply.sh` を追加した(模擬の gh `tests/fake_gh.py` を使い、GitHub に接続しない)。直す前は 9 件中 8 件が失敗し、直した後は 9 件とも成功する。レビューで、題名に含まれる文字列をラベルと数える誤りが見つかったため、ラベルを JSON の一覧から読むように直し、その検査を 10 件目として加えた。CI の job に加えた。実際の gh で otodoke の 4 つの manifest に `--verify` を実行し、誤検出がないことを確かめた。
 
+## 2026-12-22 — 単発の 1 件にも structuring-work を求め、ほとんどのセッションが無言で省いていた(ways-of-working#355)
+
+- **実物**: チケットを作った 64 セッションのうち 54 が structuring-work を使っていなかった。1 件だけ作った 24 セッションでも 18 が使っていなかった。単発なら検査表 1 行でよいという規則は structuring-work の末尾にあり、開かないと読めなかった。
+- **原因**: 手順 2 が、件数を問わず structuring-work の出力を必須の入力にしていた。
+- **修正**: 単発の 1 件は、手順 2 の 1 行の検査だけで進める。2 件以上か親子を作るときは、これまでどおり structuring-work の出力を必須にする。
+- **実験**: 省略した。次の提案箱の解析で、1 行の検査が書かれているかを確かめる。
+- **回帰**: manifest と apply.sh の手順、2 件以上の経路は変えていない。
+
 ## 2026-12-16 — Organization の Issue を「NOT on project board」と誤判定し、上限を番号の誤りと表示した(dotfiles#153)
 
 - **実物**: 提案箱に 15 件ほどの再発がある(apply-verify-board-org-false-negative-f80a ほか)。直す前の apply.sh で teasimulation/ops#79〜#81 の manifest を `--verify` すると、3 件とも「NOT on project board」になった。REST の Project の項目には 3 件があった。GraphQL の上限の間は、preflight が「#43 cannot be read — check the number」「project #4 not reachable」と出した。セッションは番号の誤りや認証を調べ直した(apply-preflight-rate-limit-misread-296e)。閉じたあとの `--verify` は、番号のない節を「no issue」とした(apply-verify-closed-unpinned-c763、dotfiles#69)。
