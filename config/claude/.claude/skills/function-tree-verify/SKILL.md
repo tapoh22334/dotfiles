@@ -162,7 +162,7 @@ across all elements. Hand them to the existing reviewers:
 
 | Property | Delegate to |
 |---|---|
-| Screen design and usability | `product-design-reviewer` agent, with screenshots at the main device widths |
+| Screen design and usability | `design-lenses` skill, screen stage, with screenshots at the main device widths (its depth table says which reviewers run) |
 | Brand voice (over- and under-statement) | `brand-reviewer` agent |
 | Japanese wording and style | `ja-review` skill |
 | Code correctness and practice | `code-practice-reviewer` agent, or `code-review` |
