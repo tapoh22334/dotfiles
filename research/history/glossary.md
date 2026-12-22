@@ -14,6 +14,7 @@
 | CI | PR ごとに GitHub Actions が実行する検査 | ci-wait-rest-floor |
 | ID | GitHub の実行や Issue に付く識別子 | ci-wait-rest-floor |
 | JST | 日本標準時 | graphql-limit-misread |
+| URL | Web の資源の所在を表す文字列。GitHub は文中の URL を空白までリンクにする | github-body-link-format |
 | NOT | apply.sh の出力「NOT on project board」の一部。ボードに載っていないという判定 | org-board-false-negative |
 
 ## 作業の途中で付けた呼び名
