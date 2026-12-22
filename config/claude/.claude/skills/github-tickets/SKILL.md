@@ -130,6 +130,27 @@ Priority lives on the deliverable tier — Story and Task. Set it on a Subtask a
 
 ## Handing an item to the user (needs-human)
 
+**First check that the user's judgment creates value** (the user's provisional decision,
+2026-12-22; record: `decisions/2026-12-22-needs-human-value-test.md` in teasimulation/ops).
+Label an issue `needs-human` only when one of these holds:
+
+- The user's answer changes the next step or the outcome.
+- Work that is under way needs something only the user has: a fact, an access right,
+  hands on a device, their taste.
+
+If neither holds, do not hand it over:
+
+- **The outcome is already settled** (already published, replaced by a later decision):
+  decide it yourself, write why in a comment, and close the issue.
+- **The work around it is paused**: leave the issue open without `needs-human` and without
+  `auto-run`, so it can be found when the work resumes. Comment with the current state and
+  how to resume: in what situation, what is already done, the first step, and where the
+  related issues, reports and ledger files are. Put `needs-human` back when the resumed
+  work reaches the step only the user can do.
+
+Decisions on money, contracts, legal matters, publishing and irreversible steps still go to
+the user. Ask the same question when reviewing issues that already carry `needs-human`.
+
 When something only the user can resolve comes up (`~/.claude/CLAUDE.md` lists
 the kinds), file it as a one-node manifest with `labels: [needs-human]` and
 `assignees: [<the user>]`. The body says what is missing, what the user should
