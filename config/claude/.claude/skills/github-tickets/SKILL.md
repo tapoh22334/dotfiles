@@ -93,6 +93,21 @@ When it is committed, remove `idea` and rewrite the body to the level's template
 When investigated, either remove `triage` and rewrite the body to the Task
 template, or close it with a comment saying why no action is needed.
 
+### Tasks that ask for research
+
+When the deliverable is an answer (a survey, a measurement, a comparison), the 完了条件 say
+what must be known, never what to do about it. A condition such as 「各項目に、変える・変えない・
+根拠が足りない、のどれかが付いている」 pulls recommendations into the report, and forces an
+answer where the evidence is thin.
+
+- Ask for findings: 「各項目について、分かったことと根拠の強さが報告にある。分からなければ、分からないと書かれている」.
+- If a decision is needed too, make it a separate 完了条件 that names its own place:
+  「推奨が議論のグラフに判断として書かれ、報告の結果を根拠に指している」. When someone else
+  decides, or it is decided later, file a separate issue (`needs-human` if the user decides).
+
+What each kind of document holds, with a before/after example, is in
+`~/working/ways-of-working/docs/document-kinds.md`.
+
 Write bodies in the language the user is using (default 日本語 here). Keep the headings as written above so tooling and skimming stay consistent.
 
 ### Titles
