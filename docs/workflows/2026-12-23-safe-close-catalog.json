@@ -1,0 +1,120 @@
+{
+  "id": "2026-12-23-safe-close-catalog",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/210",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "minor": true,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": false,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "safe-close の S5 に、判断の記録とは別に目録の判定をすることを書く。S5 の「除外 1〜4 だけに当たるセッションは、何も書かない」に従うと、目録にあるものを変えたか撤去しただけのセッションが、目録の欄を直さずに閉じるためである。直すのは既にある文書(config/claude/.claude/skills/safe-close/SKILL.md と improvement-log.md)だけで、minor の「既にある文書だけを直す」に当たる。判定の基準と欄の書き方は research-history の「目録に載せるものを判定する」に既にあり、safe-close からは参照だけをする。新しい約束・画面・コマンドはない。bug=false は、誤って閉じた実例の報告ではなく、2 つの文書の食い違いを直すものだからである。installed=false は、~/.claude/skills が ~/.dotfiles への symlink で、git pull のほかに導入の手順がないためである(同じ形の 2026-12-23-auto-mode-refusals.json と同じ扱い)。"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#210 は起票済みで、Project に載っている。着手と委譲表をコメントし、PR の Closes で閉じる"
+    },
+    {
+      "part": "doc-change",
+      "why": "S5 の導入の文に、このセッションが変えたものと撤去したものを対象として足す。「何も書かない」を、判断の節点を書かない、に限り、目録の判定は省かないことを書く。目録の判定の 1 項を足し、基準と欄の書き方は research-history の「目録に載せるものを判定する」を参照する(基準・欄の名前の一覧は写さない)。S5 の報告の項と段 4 の報告の項目に「目録」(載せた・直した・removed にした節点。なければ「なし」)を足す。完了条件にないスキルの文は変えない。improvement-log.md に経緯を書く。保護されたファイルのため tools.Edit を値をすべて書いたスクリプトで呼ぶ。ja-review(言葉・文体)にかける。直した文を research-history の現在の main の文と突き合わせ、食い違いがないことを確かめる"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。PR の前に research-history の「セッションの終わりに記録する」で判断と成果物と目録を判定し、書くものがあれば同じ PR に入れる(safe-close の節点 research/history/safe-close-skill.md は既に目録にある。できること・呼び出し方・見本・制約が変わるかを確かめる)。PR の本文に、完了条件 4 項ごとの確認の結果と compose.py notice の出力を書く。公開のリポジトリなので、非公開のリポジトリの内容は書かない。本文は ja-review と stamp のあとで渡す。gh-ci-wait で待ち、完了の条件を満たしたら gh pr merge --delete-branch でマージする。master へのマージはリリースやデプロイを起動しない。そのあと ~/.dotfiles で git pull --ff-only を実行し、~/.claude/skills から新しい文が読めることを確かめる(~/.dotfiles にある他の未コミットの変更には触らない)"
+    },
+    {
+      "part": "safe-close",
+      "why": "#210 に結果と判断と PR の URL をコメントする(ja-review と stamp のあと)。直した S5 をこのセッション自身に適用する。台帳のファイルを消し、worktree と枝を削除し、提案箱の振り返りをして、Tower で完了にする。要約の「結果:」に、#210 のコメントの URL を書く"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "目録に加える決まりを、セッションを閉じるときの手順に入れる",
+      "origin": "owner",
+      "commitment": "tentative",
+      "source": "このセッションを開始した依頼文(「本人の仮決め」と明記)"
+    },
+    {
+      "text": "載せる基準と欄の書き方の正本は research-history の「目録に載せるものを判定する」で、safe-close には写さず参照だけを書く",
+      "origin": "session",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/210 の完了条件と、このセッションを開始した依頼文"
+    },
+    {
+      "text": "範囲は PR のマージまで。完了条件にないスキルの文は変えない。ways-of-working の research-history は変えない",
+      "origin": "session",
+      "source": "このセッションを開始した依頼文"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "~/.dotfiles での git pull は「PR のマージまで」の範囲の外にある。他の未コミットの変更もある",
+            "severity": "note",
+            "resolution": "スキルが ~/.dotfiles から読まれ、取り込まないとどのセッションにも届かないため実施する。前進のみで戻せる。拒否されたら stash や checkout をせずに止め、報告に書く"
+          },
+          {
+            "claim": "S5 の「マージのあとに残った候補だけを扱う」に、マージのあとでしか確かめられない目録の対象が入ると読めるか",
+            "severity": "note",
+            "resolution": "「残った候補」に入ると読めるため、文は変えない。いつ書くかは research-history の節に従う"
+          },
+          {
+            "claim": "「記録先」の表と段 4 の完了の条件にも、対象を「判断と成果物」とだけ書く箇所がある",
+            "severity": "note",
+            "resolution": "完了条件の外なので変えない。報告に書く"
+          },
+          {
+            "claim": "目録の節点が別のリポジトリにあるとき、探さない読みが残る",
+            "severity": "note",
+            "resolution": "足す項に、節点の場所も research-history に従うと書く"
+          },
+          {
+            "claim": "突き合わせる research-history の main をどこから読むかを書いていない",
+            "severity": "note",
+            "resolution": "PR の直前に origin/main を fetch して読む"
+          },
+          {
+            "claim": "非公開の内容を書かない注意が improvement-log.md に付いていない",
+            "severity": "note",
+            "resolution": "improvement-log.md では research-history の本文を引用せず、節の名前の参照に留める"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "at_pass": {
+      "at": "2026-12-23T16:52:09+09:00",
+      "head": "c3acce424fffc2998ea2cd7ae98ab948c2617a31",
+      "base": "origin/master",
+      "changed": []
+    }
+  }
+}
