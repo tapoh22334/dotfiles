@@ -7,7 +7,7 @@ Issue・PR・コメント・研究の報告を投稿するコマンドが、フ�
 
 フック(`~/.claude/hooks/ja-review-gate.py`)は、次のコマンドが渡す日本語の本文を検査する。
 
-- `gh issue create`・`gh pr create`・`gh issue edit`・`gh pr edit`・`gh issue comment`・`gh pr comment`・`gh pr review`
+- `gh issue create`・`gh pr create`・`gh issue edit`・`gh pr edit`・`gh issue comment`・`gh pr comment`・`gh pr review`・`gh pr merge`(`--body`)・`gh issue close`・`gh pr close`(`--comment`)・`gh api`(`body=` と `--input`)
 - github-tickets の manifest を渡す `apply.sh`
 - 研究の報告を置く `publish-report`
 

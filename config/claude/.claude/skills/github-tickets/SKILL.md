@@ -273,11 +273,13 @@ for approval.
 ```
 Epic: 予約キャンセルをセルフサービス化する  [type::epic]
 ├─ Story: ユーザーが自分の予約をキャンセルできる  [type::story]
-│  ├─ Task: キャンセルAPIエンドポイントを追加する
-│  └─ Task: 予約一覧にキャンセル操作を追加する
+│  ├─ Subtask: キャンセルAPIエンドポイントを追加する
+│  └─ Subtask: 予約一覧にキャンセル操作を追加する
 └─ Story: キャンセル済み予約の在庫が即時戻る  [type::story]
-   └─ Task: 在庫解放をキャンセル処理に接続する
+   └─ Subtask: 在庫解放をキャンセル処理に接続する
 ```
+
+A real Story has 2+ Subtasks; the second Story shows one to keep the example short.
 
 This gate matters because issue creation is hard to undo — closing an issue leaves it visible forever, and a mis-sliced hierarchy pollutes the repo and the board for everyone. The tree is cheap to fix; twelve issues are not.
 
@@ -287,7 +289,7 @@ Approval is per-batch, not standing. A new request means a new tree and a new ap
 
 Write the approved tree as a YAML manifest and hand it to `scripts/apply.sh`. This holds for a single issue too — a one-node `tasks:` manifest. Do not issue `gh issue create` by hand: it skips the type label, the board, and verify.
 
-Before `apply.sh`, run the `ja-review` skill on the manifest's Japanese titles and bodies, and fix the manifest to reflect its findings. The rule itself lives in `~/CLAUDE.md`; it is repeated here because a run that follows only these steps reaches `apply.sh` without it. craft-lab#425 was filed that way, and its title carried wording the later PR review had to correct.
+Before `apply.sh`, run the `ja-review` skill on the manifest's Japanese titles and bodies, and fix the manifest to reflect its findings. Once the findings are reflected, run `python3 ~/.claude/hooks/ja-review-gate.py stamp <manifest>` as its own command, and only then run `apply.sh`. The rule itself lives in `~/.claude/CLAUDE.md`; it is repeated here because a run that follows only these steps reaches `apply.sh` without it. craft-lab#425 was filed that way, and its title carried wording the later PR review had to correct.
 
 ```bash
 export GT_SCRIPTS=~/.claude/skills/github-tickets/scripts
@@ -332,7 +334,7 @@ To adopt tickets that predate the manifest, list their real numbers under `issue
 - A Story with a single Subtask → it's a Task; fold the two into one issue
 - An issue with no `type::` label → unclassified; propose its level
 - An idea filed as a Task or Story without `idea` → it reads as committed work
-- A Story with a dozen Tasks, or whose acceptance criteria describe several unrelated behaviors → it's really multiple Stories
+- A Story with a dozen Subtasks, or whose acceptance criteria describe several unrelated behaviors → it's really multiple Stories
 - Orphan issues that belong under an existing Epic
 
 Report these as proposals with reasoning, not as edits already made. Granularity is a judgment call and the user owns it — you're surfacing what looks off, not correcting them.

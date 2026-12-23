@@ -21,7 +21,7 @@ description: Use when an EXISTING instruction artifact — a skill, a CLAUDE.md 
 | 種類 | 発火が住む場所 | 履歴(improvement-log)の置き場 |
 |---|---|---|
 | SKILL.md | frontmatter の description | そのスキルのディレクトリ |
-| CLAUDE.md(global `~/CLAUDE.md` / project) | 節見出し(見出しが場面を名指ししているか) | `~/.claude/improvement-log.md` |
+| CLAUDE.md(global `~/.claude/CLAUDE.md` / マシンごとの `~/CLAUDE.md` / project) | 節見出し(見出しが場面を名指ししているか) | `~/.claude/improvement-log.md` |
 | memory ファイル | frontmatter の description | `~/.claude/improvement-log.md` |
 | settings.json / hooks | マッチャー・イベント名 | `~/.claude/improvement-log.md` |
 
@@ -117,7 +117,7 @@ description: Use when an EXISTING instruction artifact — a skill, a CLAUDE.md 
 ```
 ## YYYY-MM-DD <欠陥の一言>
 - 実物: <失敗の一次証拠の要約+所在>
-- 分類: <7分類のどれ>
+- 分類: <手順 2 の表の分類のどれ>
 - 5-why の終点: <根本原因1行>
 - 修正: <何をどの形で変えたか>
 - 実験: <対照実験の設計と結果。省略したなら理由>

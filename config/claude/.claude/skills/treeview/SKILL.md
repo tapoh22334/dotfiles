@@ -115,11 +115,11 @@ GitHub Issues の親子・進捗の取得コマンドは github-tickets の `ref
 ```
 Epic #101 予約体験を作り直す                    open   3/12
 ├─ Story #102 予約フローを1画面に畳む            open    1/2
-│  ├─ Task #103 日付ピッカーを差し替える          done
+│  ├─ Subtask #103 日付ピッカーを差し替える       done
 │  │   既存カレンダーが 375px 幅で崩れるため
-│  └─ Task #104 確認画面を廃止する               open
+│  └─ Subtask #104 確認画面を廃止する            open
 └─ Story #105 キャンセルを利用者に開放する        open    0/2
-   … +2 (Task, 全て open)
+   … +2 (Subtask, 全て open)
 ```
 
 - 罫線は `├─ └─ │`。等幅前提。装飾記号や絵文字は使わない(目が滑る)。

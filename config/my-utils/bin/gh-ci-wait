@@ -22,7 +22,7 @@ same set of checks is seen on two reads in a row.
 Exit codes:
   0    every check passed (at least one check)
   1    a check failed, was cancelled, or timed out
-  2    usage error, or the PR is closed or not found
+  2    usage error, the PR is closed or not found, or GitHub did not answer
   3    no checks appeared within --no-checks-grace (paths filters, a conflict
        that keeps workflows from starting, or CI not set up)
   75   a rate limit that does not lift before --timeout

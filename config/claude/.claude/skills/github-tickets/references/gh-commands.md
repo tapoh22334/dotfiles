@@ -10,6 +10,7 @@ Verified against `gh` 2.96.0 and live GraphQL introspection. Copy these rather t
 - [Sub-issues (parent/child)](#sub-issues-parentchild)
 - [Reading the tree](#reading-the-tree)
 - [Projects](#projects)
+- [When GraphQL is rate-limited](#when-graphql-is-rate-limited)
 - [Batch creation script](#batch-creation-script)
 
 ## Preflight
@@ -119,7 +120,7 @@ gh api graphql -f query='
 
 ### Limits
 
-100 sub-issues per parent, 8 nesting levels. Epic→Story→Task uses 2 — ample headroom.
+100 sub-issues per parent, 8 nesting levels. Epic→Story→Subtask uses 2 — ample headroom.
 
 ### REST alternative
 

@@ -182,7 +182,7 @@ safe-close を使わずに閉じるときも、同じく入れる。
 - 作業を閉じるときは毎回、そのセッションで下した判断と作った成果物を、議論のグラフに記録すべきかを判定し、記録すべき
   ものだけを節点として書く。小規模な修正や機械的な作業は書かない。判定の基準と書き方は research-history スキルの
   「セッションの終わりに記録する」にあり、safe-close が呼ぶ。safe-close を使わずに閉じるときも、同じく判定する。
-- 新しいリポジトリを作ったら、最初のコミットに `rh.py init research/history` で作る履歴を入れ、research-reports の
+- 新しいリポジトリを作ったら、最初の PR で `rh.py init research/history` で作る履歴を入れ、research-reports の
   `history-sources.tsv` に 1 行を足す PR を作る。登録しないと、議論のグラフに表示されない。
 
 ## 繰り返しには、始める前に上限と責任者を決める

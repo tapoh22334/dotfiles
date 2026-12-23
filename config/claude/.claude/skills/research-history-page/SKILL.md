@@ -47,7 +47,7 @@ description: Use when the owner wants one explainer page that tells how a resear
 | 利用者の意図 | 会話の記録(`~/.claude/projects/<dir>/<session>.jsonl` の `"type":"user"` の文字列)、音声メモの起票。Issue のコメントがセッションの要約だけでも、利用者の答えの原文は会話の記録に残っていることが多い。「原文は記録にない」と書く前に、会話の記録を探す |
 | 進行中の研究のブランチ | `git show <commit>:<path>` で読む。読んだ commit をページに書き、図のスクリプトもその commit に固定する。実行中の worktree のファイルは読まない |
 
-リポジトリに研究の履歴のデータ(research-history スキルが管理する、目的・問い・実験・結果・決定の記録)があれば、それを第一の材料にし、上の表の材料は足りない分を補うために使う。
+リポジトリに研究の履歴のデータ(research-history スキルが管理する、目的・問い・試行・結果・判断の記録)があれば、それを第一の材料にし、上の表の材料は足りない分を補うために使う。
 
 `.gitignore` で git の外にある出力(`out/` など)から図を作るときは、図に使う分だけを `docs/explain/<slug>/data/` に複製し、コミットする。そのマシンの `out/` は削除される前提で扱う。
 
