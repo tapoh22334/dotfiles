@@ -18,7 +18,7 @@ cannot choose to omit, because Claude is not choosing.
 
 ## Process
 
-### 1. Hand over the session id — and nothing else
+### 1. Hand over the session id and the user's request — and no summary of your own
 
 Find the current session id from the transcript path in your environment, or use
 whichever id the user names. Dispatch one critic subagent with the prompt in
@@ -27,7 +27,7 @@ whichever id the user names. Dispatch one critic subagent with the prompt in
 **Do not summarize the work for the critic.** No "I built X and it went well",
 no list of what you consider the important parts, no explanation of why a choice
 was made. Every such sentence is you deciding what the critic gets to see, which
-is exactly the judgment being audited. Give it the id and let it read.
+is exactly the judgment being audited. Give it the id and the request, and let it read.
 
 The critic can reconstruct everything on its own:
 

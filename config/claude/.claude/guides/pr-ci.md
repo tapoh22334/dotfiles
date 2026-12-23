@@ -20,7 +20,7 @@ CI の完了は、チェックの一覧で確かめる。完了の条件は、PR
 ## 待ち方
 
 - CI は `gh-ci-wait <PR の番号か URL>`(dotfiles の `config/my-utils/bin`)で待つ。このコマンドは REST を 60 秒以上の
-  間隔で読み、上の完了の条件を自分で確かめる。終了コードは、0 が完了、1 が失敗、3 がチェックが 0 件、124 が時間切れである。
+  間隔で読み、上の完了の条件を自分で確かめる。終了コードは、0 が完了、1 が失敗、2 が使い方の誤り(PR が閉じているか見つからないとき、GitHub が応答しないときも 2)、3 がチェックが 0 件、75 が API の上限が時間切れまでに解けないとき、124 が時間切れである。
   check-runs の success・neutral・skipped を pass か skipping として扱う。commit status は success だけを pass とする。
 - `gh pr checks --watch` で待たない。GraphQL を呼び続け、全セッションが共有する GraphQL の上限を使い切るためである。
 - `gh-ci-wait` がないマシンでは、`gh api repos/<owner>/<repo>/commits/<sha>/check-runs` を 60 秒以上の間隔で読む。

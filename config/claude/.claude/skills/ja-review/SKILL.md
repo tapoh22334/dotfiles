@@ -62,7 +62,7 @@ Before writing, read the rules of every viewpoint that applies to the text.
 5. **Stamp the reviewed file** once the findings are reflected:
    `python3 ~/.claude/hooks/ja-review-gate.py stamp <file>`. Stamp the exact file that
    will be passed on (`--body-file`, the manifest, the report directory). A PreToolUse
-   hook blocks `gh issue|pr create|edit|comment`, `gh pr review`, `gh api ... body=`,
+   hook blocks `gh issue|pr create|edit|comment`, `gh pr review`, `gh pr merge` (`--body`), `gh issue|pr close` (`--comment`), `gh api ... body=`,
    `apply.sh` and `publish-report` when a Japanese body has no stamp. Stamps are keyed by
    sha256, so editing the file after stamping blocks again. Run the stamp as its own
    command, before the one that posts: the hook checks the whole command before any of it

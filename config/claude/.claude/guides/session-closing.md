@@ -28,7 +28,7 @@
 ## 作業を渡すときの完了の範囲
 
 別のセッションや自動の仕組みに作業を渡すときは、完了とする範囲を書く。書かなかった例では、余力で頼んだ改修のあとに、
-頼んでいない配布が利用者の Issue として作られた(hatodokei#40)。
+頼んでいない配布が利用者の Issue として作られた(hatodokei#40(https://github.com/tapoh22334/hatodokei/issues/40))。
 
 判断の記録は ops の `decisions/2026-12-04-session-kinds-and-closing.md` と、完了の条件を変えた
 `decisions/2026-12-22-session-done-by-record.md` にある。
