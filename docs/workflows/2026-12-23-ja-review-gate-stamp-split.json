@@ -1,0 +1,165 @@
+{
+  "id": "2026-12-23-ja-review-gate-stamp-split",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/196",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "minor": false,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": true,
+      "bug": true,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "ja-review-gate.py は、記録(stamp)と投稿を 1 つのコマンドに書くと、記録の前に全体を検査して止める。案内(message() の手順 3)は「stamp <ファイル> で記録し、同じコマンドを再実行する」とだけ書き、記録を別のコマンドにすることを書いていない。Issue の「直し方の案」に従い、手順 3・案内の先頭・CLAUDE.md の ja-review の節を直す。記録がないまま投稿を通す変更はしない。heavy=false の根拠:止める条件は変わらず、変わるのは拒否の理由の文と CLAUDE.md の 1 文で、新しい画面・モード・コマンドも、新しい振る舞いの約束もない。minor=false の根拠:フックのコードを変え、同じコマンドの中の stamp を検出する方法に設計の選択が残る。bug=true の根拠:Issue のラベルが kind::bug である。installed=true の根拠:~/.claude/hooks と ~/.claude/CLAUDE.md は ~/.dotfiles への symlink で、マージのあと pull しないと届かない。案内の要求(REQ-001-011 と AC-11)の文も直すが、既にある案内を詳しくするだけで、新しい約束に数えない"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#196 を使う(起票済み、auto-run で起動)。PR の Closes で閉じる"
+    },
+    {
+      "part": "systematic-debugging",
+      "why": "原因を確かめる。Claude Code の PreToolUse フックはコマンドの実行前に動くため、同じコマンドの stamp はまだ記録を作っていない。stamp と gh pr create を && でつないだ入力をフックに与え、止まることと、拒否の理由に記録を分ける案内がないことを再現する。提案箱の再発の記録(10 件)の形も読む。原因の分析は、組んだ列とあわせて #196 にコメントする。コメントは ja-review と、別のコマンドでの stamp のあとで投稿する"
+    },
+    {
+      "part": "tdd-change",
+      "why": "config/claude/.claude/hooks/tests/test_ja_review_gate.sh に試験を先に足し、失敗を確かめてから ja-review-gate.py を直す。試験は次を確かめる。(1) stamp と投稿を 1 つのコマンドに書くと、今までどおり止まる。(2) そのとき、案内の先頭が、同じコマンドの中の stamp が原因であることと、分けて実行することを示す。(3) stamp がないコマンドと、別のファイルだけを stamp するコマンドでは、先頭の案内が出ない。(4) 手順 3 に、記録を投稿とは別のコマンドで先に実行すると書いてある。(5) 別のコマンドで記録したあとは通る。あわせて、config/claude/.claude/CLAUDE.md の「記録してから、…実行する」を「別のコマンドで記録してから」に直し、同じ手順を書いている ja-review の SKILL.md の手順 5 と、案内の要求(value/001-ja-review-gate の REQ-001-011 と AC-11)も合わせる。日本語の文書の差分は、コミットの前に ja-review にかける。value/001-ja-review-gate/userflows.md の UF-001-001 と UF-001-009 の手順も合わせる。試験の名前は AC-11 で始め、受入の結果に対応させる。ファイルの照合は、相対パスと絶対パスの混在・cd のあとのパス・ディレクトリ・複数のファイル・同じコマンドで書き込んだ本文も試験する"
+    },
+    {
+      "part": "code-review",
+      "why": "code-practice-reviewer に差分をレビューさせる。止める条件が緩んでいないこと、別の原因で止めたときに誤った原因を示さないことを重点に見る。CONFIRMED の指摘を直す"
+    },
+    {
+      "part": "ship",
+      "why": "PR の本文に、直す理由・確かめた試験の結果・compose.py notice の出力・Closes tapoh22334/dotfiles#196 を書く。本文は ja-review にかけ、stamp を別のコマンドで実行してから PR を作る。CI を gh-ci-wait で待ち、すべて pass ならマージする。master へのマージはリリースもデプロイも起動しない。議論のグラフには、小規模な修正のため書かないと判定する。先頭の案内を出す条件を、Issue の文面(同じコマンドの中に stamp があるとき)より狭めたことと理由も書く"
+    },
+    {
+      "part": "deploy",
+      "why": "マージのあと ~/.dotfiles で git pull --ff-only を実行する。~/.dotfiles には、ほかの作業による settings.json の未コミットの変更があるため、触らない。~/.claude/hooks/ja-review-gate.py に stamp と投稿をつないだ入力を与え、新しい案内が出ることを確かめる。~/.claude/CLAUDE.md と ~/.claude/skills/ja-review/SKILL.md にも新しい文があることを確かめる。pull が拒否されたら、stash や破棄をせずに止め、#196 に書く"
+    },
+    {
+      "part": "safe-close",
+      "why": "#196 に、何を・なぜ直したかと結果をコメントし(ja-review と stamp のあとで投稿する)、auto-run と auto-running のラベルを外す。仕掛かりの台帳のファイルを消す。worktree は issue-session gc に任せ、削除しない"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション",
+    "note": "上限に達したら、続ける・打ち切る・委ねるを決めて owner_decisions に書く(vf-compose の「工程の責任者」)"
+  },
+  "loops": [
+    {
+      "name": "systematic-debugging",
+      "parts": [
+        "systematic-debugging"
+      ],
+      "what": "原因の仮説を立てて確かめることを繰り返す",
+      "max": 3,
+      "count": 1,
+      "done": true
+    },
+    {
+      "name": "code-review",
+      "parts": [
+        "code-review"
+      ],
+      "what": "PR の前のレビューと修正を繰り返す",
+      "max": 2,
+      "count": 1,
+      "done": true
+    }
+  ],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "記録がないまま投稿を通す変更はしない",
+      "origin": "owner",
+      "commitment": "firm",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/196"
+    },
+    {
+      "text": "完了とする範囲は、PR のマージと ~/.dotfiles への git pull --ff-only での取り込みまで。リリース・配布はしない",
+      "origin": "owner",
+      "commitment": "firm",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/196"
+    },
+    {
+      "text": "先頭の案内は、止めた本文と同じファイルを同じコマンドで stamp するときだけ出す。別のファイルの stamp は、止めた原因ではないためである",
+      "origin": "session",
+      "source": "tdd-change の段"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "userflows.md が直す文書の一覧にない",
+            "severity": "note",
+            "resolution": "tdd-change の why に足した"
+          },
+          {
+            "claim": "先頭の案内の条件が Issue の文面より狭い",
+            "severity": "note",
+            "resolution": "PR の本文に書くと ship の why に足した"
+          },
+          {
+            "claim": "ファイルの照合のしかたが試験の項目にない",
+            "severity": "note",
+            "resolution": "tdd-change の why に、照合の形を足した"
+          },
+          {
+            "claim": "追加する試験の名前の付け方が決まっていない",
+            "severity": "note",
+            "resolution": "AC-11 で始めると書いた"
+          },
+          {
+            "claim": "summary が要求の文も直すことに触れていない",
+            "severity": "note",
+            "resolution": "summary に足した"
+          },
+          {
+            "claim": "deploy が確かめるのはフックの案内だけである",
+            "severity": "note",
+            "resolution": "CLAUDE.md と SKILL.md の確認を足した"
+          },
+          {
+            "claim": "git pull --ff-only が拒否された場合の扱いがない",
+            "severity": "note",
+            "resolution": "止めて #196 に書くと足した"
+          },
+          {
+            "claim": "原因の分析を Issue にコメントすることが書かれていない",
+            "severity": "note",
+            "resolution": "systematic-debugging の why に足した"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "at_pass": {
+      "at": "2026-12-23T09:58:21+09:00",
+      "head": "5a88213ff0aa8b75d0d2a269552a09c5143c66a4",
+      "base": "origin/master",
+      "changed": []
+    }
+  }
+}

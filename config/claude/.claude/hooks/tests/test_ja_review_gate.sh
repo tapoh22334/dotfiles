@@ -275,6 +275,69 @@ else
   fail=$((fail + 1)); echo "FAIL AC-11 拒否の理由に、場所と次の手順が書かれる (out=$out)"
 fi
 
+# --- 記録と投稿を 1 つのコマンドにしたとき、それが原因であることを案内の先頭に出す(dotfiles#196) ---
+LEAD='同じコマンドの中に記録(stamp)があることが、止めた原因である'
+lead() { # $1 = yes|no(先頭の案内が出るか), $2 = name, $3 = command。どちらの場合も止まることを確かめる
+  local out reason got=no
+  out=$(hook_input "$3" "$TMP" Bash | python3 "$GATE")
+  reason=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["hookSpecificOutput"]["permissionDecisionReason"])' <<<"$out" 2>/dev/null)
+  [[ "$reason" == "$LEAD"* ]] && got=yes
+  if [ -n "$reason" ] && [ "$got" = "$1" ]; then
+    pass=$((pass + 1)); echo "ok   $2"
+  else
+    fail=$((fail + 1)); echo "FAIL $2 (先頭の案内: 期待=$1 実際=$got out=$out)"
+  fi
+}
+G='python3 ~/.claude/hooks/ja-review-gate.py'
+mkdir -p "$TMP/draft"
+printf '下書きの報告である。\n' > "$TMP/draft/README.md"
+IFS= read -r -d '' CMD_WRITE_STAMP_POST <<'X'
+cat > fresh.md <<'EOF'
+日本語の本文
+EOF
+python3 ~/.claude/hooks/ja-review-gate.py stamp fresh.md && gh issue create --title t --body-file fresh.md
+X
+IFS= read -r -d '' CMD_LOOP_STAMP_POST <<'X'
+for f in reason.md en.md; do python3 ~/.claude/hooks/ja-review-gate.py stamp "$f"; done && gh issue comment 1 --body-file reason.md
+X
+lead yes "AC-11 stamp と投稿を && でつなぐ" "$G stamp reason.md && gh pr create --title t --body-file reason.md"
+lead yes "AC-11 stamp と投稿を改行で分けた 1 つのコマンド" "$G stamp reason.md"$'\n'"gh issue comment 1 --body-file reason.md"
+lead yes "AC-11 絶対パスで stamp し、相対パスで渡す" "$G stamp $TMP/reason.md && gh pr create --title t --body-file reason.md"
+lead yes "AC-11 cd のあとの stamp と投稿" "cd draft && $G stamp README.md && gh pr create --title t --body-file README.md"
+lead yes "AC-11 複数のファイルを 1 回で stamp する" "$G stamp en.md reason.md && gh issue comment 1 --body-file reason.md"
+lead yes "AC-11 stamp と apply.sh をつなぐ" "$G stamp reason.md && apply.sh reason.md"
+lead yes "AC-11 ディレクトリを stamp し、publish-report に渡す" "$G stamp draft && publish-report proj draft"
+lead yes "AC-11 書き込んだ本文を stamp し、投稿する" "$CMD_WRITE_STAMP_POST"
+lead yes "AC-11 繰り返しの中で変数を stamp する" "$CMD_LOOP_STAMP_POST"
+lead yes "AC-11 bash -c の中の stamp と投稿" "bash -c '$G stamp reason.md && gh pr create --title t --body-file reason.md'"
+lead yes "AC-11 stamp のあとの bash -c の中の投稿" "$G stamp reason.md && bash -c 'gh pr create --title t --body-file reason.md'"
+lead yes "AC-11 中身を読めない書き込みのあとの stamp と投稿" "printf '日本語' > made.md && $G stamp made.md && gh pr create --title t --body-file made.md"
+lead yes "AC-11 python3 に選択肢を付けた stamp" "python3 -W ignore ~/.claude/hooks/ja-review-gate.py stamp reason.md && gh pr create --title t --body-file reason.md"
+lead yes "AC-11 ワイルドカードで stamp する" "$G stamp rea*.md && gh pr create --title t --body-file reason.md"
+lead no  "AC-11 一致しないワイルドカードの stamp" "$G stamp draft/*.md && gh pr create --title t --body-file reason.md"
+lead no  "AC-11 標準入力のリダイレクト元は stamp の対象ではない" "$G stamp en.md < reason.md && gh pr create --title t --body-file reason.md"
+OTHER='次の一覧には、ほかの原因で止めた本文もある'
+mixed=$(hook_input "$G stamp reason.md && gh pr create --title t --body-file reason.md && gh issue comment 1 --body-file draft/README.md" "$TMP" Bash | python3 "$GATE")
+single=$(hook_input "$G stamp reason.md && gh pr create --title t --body-file reason.md" "$TMP" Bash | python3 "$GATE")
+if grep -q "$OTHER" <<<"$mixed" && ! grep -q "$OTHER" <<<"$single"; then
+  pass=$((pass + 1)); echo "ok   AC-11 stamp していない本文も止めたときだけ、ほかの原因があると書かれる"
+else
+  fail=$((fail + 1)); echo "FAIL AC-11 stamp していない本文も止めたときだけ、ほかの原因があると書かれる (mixed=$mixed single=$single)"
+fi
+lead no  "AC-11 stamp がないコマンド" "gh pr create --title t --body-file reason.md"
+lead no  "AC-11 別のファイルだけを stamp する" "$G stamp en.md && gh pr create --title t --body-file reason.md"
+lead no  "AC-11 check は stamp ではない" "$G check reason.md && gh pr create --title t --body-file reason.md"
+lead no  "AC-11 直接書いた本文は stamp と関係がない" "$G stamp reason.md && gh pr create --title t --body '日本語'"
+out=$(hook_input "gh pr create --title t --body-file reason.md" "$TMP" Bash | python3 "$GATE")
+if grep -q '記録は、投稿とは別のコマンドで先に実行する' <<<"$out"; then
+  pass=$((pass + 1)); echo "ok   AC-11 手順に、記録を別のコマンドで先に実行すると書かれる"
+else
+  fail=$((fail + 1)); echo "FAIL AC-11 手順に、記録を別のコマンドで先に実行すると書かれる (out=$out)"
+fi
+stamp "$TMP/reason.md"
+check allow "AC-6 別のコマンドで記録したあとの投稿" "gh pr create --title t --body-file reason.md"
+check allow "AC-6 記録済みの本文を、もう一度 stamp し、投稿する" "$G stamp reason.md && gh pr create --title t --body-file reason.md"
+
 # --- 止める: GitHub で後ろの文字までリンクになる URL(dotfiles#179)。記録があっても止める ---
 printf '#16(https://github.com/o/r/issues/16)を直す。\n' > "$TMP/spread.md"
 stamp "$TMP/spread.md"
