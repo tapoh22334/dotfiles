@@ -2,7 +2,7 @@
 id: issue-session-command
 kind: artifact
 artifact: tool
-title: "Issue にラベルを付けると作業を始める仕組み issue-session"
+title: "issue-session(Issue のラベルから作業を始める仕組み)"
 activity: implementation
 status: active
 date: 2026-12-23

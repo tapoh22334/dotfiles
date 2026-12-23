@@ -2,14 +2,14 @@
 id: session-map-skill
 kind: artifact
 artifact: tool
-title: "セッションの中の作業を木で表示するスキル session-map"
+title: "session-map(セッションの中の作業を木で読むスキル)"
 activity: implementation
 status: active
 date: 2026-12-23
 url: https://github.com/tapoh22334/dotfiles/blob/master/config/claude/.claude/skills/session-map/SKILL.md
 catalog: tool
 does: "1 つの長いセッションで起動した作業と結果を、依頼ごとの木で読める"
-use: "`/session-map` と入力する。リポジトリの全セッションの一覧は「プロジェクト全体で」と頼む"
+use: "Claude のセッションに `/session-map` と入力する。リポジトリの全セッションの一覧は「プロジェクト全体で」と頼む"
 sample: https://github.com/tapoh22334/dotfiles#session-map
 checked: 2026-12-23
 sources:
