@@ -108,7 +108,7 @@ description: Use when the owner wants one explainer page that tells how a resear
 ### 7. 公開し、記録する
 
 - 研究のリポジトリ:原稿・スクリプト・図を PR で入れる。CI を確かめてからマージする。
-- research-reports:`index.md` は報告の書式(問い・結論・根拠・次に決めること)で短くまとめ、`page: page/` でページを開けるようにする。`~/research-reports/bin/publish-report` で置き、出力された URL を開いて図が表示されることを確かめる。
+- research-reports:`index.md` は報告の書式(問い・結論・根拠・分からなかったこと)で短くまとめ、`page: page/` でページを開けるようにする。`~/research-reports/bin/publish-report` で置き、出力された URL を開いて図が表示されることを確かめる。
 - Issue に、何を作り、どこで見られるかをコメントし、閉じる。公開を確かめる前に閉じない。
 
 ## よくある失敗
