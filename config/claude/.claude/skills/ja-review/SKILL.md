@@ -26,6 +26,8 @@ Before writing, read the rules of every viewpoint that applies to the text.
 1. **Get the text into a file.** If it is an Issue/PR body, a draft in the
    conversation or a Notion page, write it to
    `~/tmp/ja-review/<YYYY-MM-DD>-<slug>/text.md` first; reviewers read files.
+   In auto mode, do not start the reviewers in the script that writes the file
+   (step 3 shows the two scripts).
 2. **Pick the viewpoints** from the table by the kind of text. If the user names
    viewpoints, run only those.
 3. **Run the reviewers in parallel**, all in one message, each given the file
@@ -35,6 +37,22 @@ Before writing, read the rules of every viewpoint that applies to the text.
    2026-12-17 after comparing findings with Sonnet, ops#91). If a reviewer fails
    because the text is too long for it, run that viewpoint again with
    `model: sonnet` on the Agent call.
+
+   In auto mode, send two REPL calls. If one script both writes the text and calls
+   Agent, nothing in it runs, not even the write (dotfiles#195). The first script
+   writes or edits the text. The second is only this, with your own values written out
+   (no variables, no `${}`, no comments):
+
+   ```js
+   const r = await Promise.allSettled([tools.Agent({description: "言葉の観点のレビュー", subagent_type: "ja-word-reviewer", prompt: "/home/<user>/tmp/ja-review/2026-12-23-example/text.md を検査してください。GitHub の Issue のコメントです。"})]); r
+   ```
+
+   For a repository document, add the `ja-style-reviewer` call to the same array.
+   Both REPL calls can go in one reply: they run in order, so splitting costs no extra
+   round trip. Do that only when the first script is just a short `write()` or `edit()`;
+   if it also runs git or other commands, read its result before sending the second.
+   If the first script failed, discard the review and run it again: the reviewers read
+   an old file or none.
 4. **Merge.**
    - Sort by line.
    - When two viewpoints touch the same phrase, write one 修正案 that satisfies
