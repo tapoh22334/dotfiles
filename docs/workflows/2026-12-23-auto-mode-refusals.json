@@ -1,0 +1,130 @@
+{
+  "id": "2026-12-23-auto-mode-refusals",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/195",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "minor": true,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": true,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "auto mode で、レビュアーの起動と本文の書き出しを同じスクリプトに書いて拒否される回数を減らす。直すのは既にあるスキルの文書(ja-review と full-auto の SKILL.md)と improvement-log.md だけで、minor の「既にある文書だけを直す」に当たる。新しい画面・コマンド・振る舞いの約束はない。bug=true は、#171 で規則を足したあとも拒否が続いているためである。"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#195 は提案箱の解析が起票済み(auto-run)。委譲表と原因の数字をコメントし、PR の Closes で閉じる"
+    },
+    {
+      "part": "systematic-debugging",
+      "why": "会話の記録(~/.claude/projects の jsonl)から拒否の文を集め、読んだかどうかで分ける。結果:重複を除いた拒否は 119 件で、Agent が 81 件、うち 66 件が ja-review のレビュアーの起動である。2026-12-18 以降にレビュアーを起動したスクリプトの拒否は、full-auto の節を読んだセッションで 281 件中 8 件(3%)、読んでいないセッションで 86 件中 19 件(22%)である。19 件のうち 18 件は ja-review を読んでいた。読んだ側の 8 件も、多くは本文の write()・edit() と Agent の混在である。原因は、ja-review の手順 1(ファイルに書く)と手順 3(レビュアーを起動する)が、スクリプトを分けることを書いていないことと、分けると往復が増えると見て 1 つにまとめることである"
+    },
+    {
+      "part": "doc-change",
+      "why": "ja-review の SKILL.md の手順 1・3 に、書き出しと起動を 2 つのスクリプトに分けてそのまま写せる例を置く。2 つの REPL の呼び出しは同じ返答で続けて送れるため往復は増えない、と書く。full-auto の「auto mode でのスクリプトの分け方」は、分けて送る短い例に置き換え、重複する文を削る。MCP の対象は、読み取りの操作でも読み取り専用と宣言されていなければ当たる、と直す。CLAUDE.md には足さない(読んでいないセッションの拒否のほとんどが ja-review を読んでいたため)。拒否を回避する方法は書かない。improvement-log.md に数字・集計の方法・効果の測り直し方を書く。保護されたファイルのため tools.Edit を値をすべて書いたスクリプトで呼ぶ。直した文面は ja-review の手順どおりにレビュアーを起動し、1 回で実行されることを確かめる"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。compose.py notice の出力を PR の本文に貼る。本文は ja-review にかけ、stamp してから作る。Closes tapoh22334/dotfiles#195 を書く。gh-ci-wait で CI を待ち、完了の条件を満たしたら gh pr merge --delete-branch でマージする。そのあと ~/.dotfiles で git pull --ff-only を実行し、~/.claude/skills から新しい文が読めることを確かめる。master へのマージはリリースやデプロイを起動しない。議論のグラフには、小規模な文書の修正のため書かない"
+    },
+    {
+      "part": "safe-close",
+      "why": "#195 に、何をなぜ直したかと PR の URL をコメントし(ja-review と stamp のあと)、auto-run と auto-running のラベルを外す。台帳のファイルを消す。worktree は issue-session gc が削除するため残す(起動の依頼文の指示)。提案箱の振り返りをし、Tower で完了にする"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション",
+    "note": "上限に達したら、続ける・打ち切る・委ねるを決めて owner_decisions に書く(vf-compose の「工程の責任者」)"
+  },
+  "loops": [
+    {
+      "name": "systematic-debugging",
+      "parts": [
+        "systematic-debugging"
+      ],
+      "what": "原因の仮説を立てて確かめることを繰り返す",
+      "max": 3,
+      "count": 1,
+      "done": true
+    }
+  ],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "完了とする範囲は PR のマージと、~/.dotfiles への取り込みの確認まで(提案箱の解析が起票した Issue の本文)",
+      "origin": "session",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/195"
+    },
+    {
+      "text": "拒否を回避する方法は作らない",
+      "origin": "session",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/195"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "同じ返答で続けて送る例に、前のスクリプトが失敗したときの扱いがない",
+            "severity": "note",
+            "resolution": "例に、続けて送ってよいのは短い write()・edit() だけで、書き出しが失敗したらレビューの結果を使わずやり直す、と書く"
+          },
+          {
+            "claim": "full-auto で何を残すかを書いていない。保護されたファイルの書き方は ja-review の例では代わりにならない",
+            "severity": "note",
+            "resolution": "保護されたファイルの書き方(tools.Edit・配列の形の禁止・${ の渡し方)は残し、写せる例を付ける"
+          },
+          {
+            "claim": "Agent 以外の拒否と、保護されたファイルへの書き込みの内訳がない",
+            "severity": "note",
+            "resolution": "内訳を集計し、improvement-log.md に書く"
+          },
+          {
+            "claim": "原因の数字が Issue にない",
+            "severity": "note",
+            "resolution": "反証役のレビューの間に Issue にコメントした。集計の方法は improvement-log.md に書く"
+          },
+          {
+            "claim": "improvement-log.md がどのスキルのものか書かれていない",
+            "severity": "note",
+            "resolution": "full-auto の improvement-log.md に書く(#171 の記録がある)"
+          },
+          {
+            "claim": "検収が、規則を知っている本人の 1 回だけで弱い",
+            "severity": "note",
+            "resolution": "improvement-log.md に、測り直す日と比べる値(3% と 22%)を書く"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "at_pass": {
+      "at": "2026-12-23T10:12:20+09:00",
+      "head": "5a88213ff0aa8b75d0d2a269552a09c5143c66a4",
+      "base": "origin/master",
+      "changed": []
+    }
+  }
+}
