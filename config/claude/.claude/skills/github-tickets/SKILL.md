@@ -142,21 +142,81 @@ If neither holds, do not hand it over:
 
 - **The outcome is already settled** (already published, replaced by a later decision):
   decide it yourself, write why in a comment, and close the issue.
-- **The work around it is paused**: leave the issue open without `needs-human` and without
-  `auto-run`, so it can be found when the work resumes. Comment with the current state and
+- **It is a detail** (a value, a layout, a wording, a variant: anything below the upstream
+  fork that `~/.claude/CLAUDE.md` describes under「利用者に聞く判断は、上流の分岐点に限る」):
+  finish with your recommendation and record it as a provisional decision.
+- **It only asks the user to look at something finished**: no issue. Put the URL in the
+  report. A session does not wait for the user to have looked.
+- **The work around it is paused for another reason** (the project is on hold, an earlier
+  step is unfinished): leave the issue open without `needs-human` and without `auto-run`,
+  as a question to ask when the project resumes. Comment with the current state and
   how to resume: in what situation, what is already done, the first step, and where the
   related issues, reports and ledger files are. Put `needs-human` back when the resumed
   work reaches the step only the user can do.
 
+When the user's decision is the only thing stopping the work, the work is not "paused for
+another reason": hand it over in the decide-and-instruct form below.
+
 Decisions on money, contracts, legal matters, publishing and irreversible steps still go to
 the user. Ask the same question when reviewing issues that already carry `needs-human`.
 
-When something only the user can resolve comes up (`~/.claude/CLAUDE.md` lists
-the kinds), file it as a one-node manifest with `labels: [needs-human]` and
-`assignees: [<the user>]`. The body says what is missing, what the user should
-do, and what you will resume once they have. If the repo has no `needs-human`
-label yet, create it first with `scripts/labels.sh owner/repo`. Quote a title that contains
-` #` (`"... PR #8 ..."`): unquoted, YAML reads the rest as a comment.
+### Two forms: a task for the user, not a question
+
+An item handed to the user is a task the user does, never a question put to the user
+(the user's provisional decision, 2026-12-23; record:
+`decisions/2026-12-23-owner-task-issue-form.md` in teasimulation/ops). File it as a
+one-node manifest with `labels: [needs-human]` and `assignees: [<the user>]`, in one of
+two forms.
+
+| Form | When | Title |
+|---|---|---|
+| **Do** | Only the user's hands can do it: a manual test before a release, a check on a real device, a login or a permission, a purchase, a publish, an operation the automatic check refused | What the user does: `リリース前に実機で通知の動作を確かめる` |
+| **Decide and instruct** | Only the user can decide it: an upstream fork you cannot settle from evidence; money, contracts, legal matters, publishing, an irreversible step; a fact only the user knows | `<対象>を決めて、次の作業を指示する`. Never a question (`A か B か`) or a pick (`5 案から選ぶ`) |
+
+Body of **Do**:
+
+```markdown
+## 本人がすること
+<手順。1 回で終えられるように、場所・コマンド・確認する箇所を書く>
+
+## 準備ができているもの
+<本人が使うもの(ビルド・ページ・アカウントなど)の場所>
+
+## 終わったら始まること
+<本人の結果を受けて、誰が何を再開するか>
+
+## それまでの状態
+<何が止まっているか。止まっていなければ「止まっていない」>
+```
+
+Body of **Decide and instruct**:
+
+```markdown
+## 本人がすること
+<対象>を決め、次の作業をこの Issue に指示する。
+
+## 見るもの
+- 報告:<研究の報告の URL>
+- 議論のグラフ:<節点の id。ページがあれば、その URL>
+
+## 選択肢と推奨
+<2〜4 つ。AI の推奨と理由を先に書く。「推奨で」と答えれば足りるようにする>
+
+## 決めたら始まること
+<選択肢ごとに、次の作業と、それを担当するセッションかリポジトリ>
+
+## 決めるまでの状態
+<「推奨で進めている(どこまで進めるか)」か「この判断だけを待って止まっている」のどちらか>
+```
+
+The user decides how a project moves on by reading its report and its argument graph, so
+the body links to them and does not retell them. If neither exists yet, write them first.
+When the recommendation is safe to follow, keep working on it and say so under
+「決めるまでの状態」. When the work has stopped, say that plainly: this line is how the user
+learns that something they wanted is stuck.
+
+If the repo has no `needs-human` label yet, create it first with `scripts/labels.sh owner/repo`.
+Quote a title that contains ` #` (`"... PR #8 ..."`): unquoted, YAML reads the rest as a comment.
 
 Then decide whether to announce it with `notify-human <issue URL> [note]`.
 A Slack ping interrupts the user wherever they are, so it is for items that
