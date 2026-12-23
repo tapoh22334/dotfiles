@@ -46,7 +46,9 @@ Before writing, read the rules of every viewpoint that applies to the text.
    will be passed on (`--body-file`, the manifest, the report directory). A PreToolUse
    hook blocks `gh issue|pr create|edit|comment`, `gh pr review`, `gh api ... body=`,
    `apply.sh` and `publish-report` when a Japanese body has no stamp. Stamps are keyed by
-   sha256, so editing the file after stamping blocks again. Stamp only after this review
+   sha256, so editing the file after stamping blocks again. Run the stamp as its own
+   command, before the one that posts: the hook checks the whole command before any of it
+   runs, so `stamp <file> && gh pr create ...` is blocked (dotfiles#196). Stamp only after this review
    ran: the stamp is the record that it did (dotfiles#158).
 
 ## Output

@@ -14,6 +14,7 @@ F にディレクトリを渡すと、中の .md・.markdown・.yml・.yaml を�
 フック自身が失敗したときは止めない。終了コード 1 は、Claude Code ではツールの実行を続ける扱いである。
 経緯は tapoh22334/dotfiles#158 と value/001-ja-review-gate/ にある。
 """
+import fnmatch
 import hashlib
 import json
 import os
@@ -133,6 +134,7 @@ class Found:
         self.inline = []  # コマンドに直接書いた日本語の本文
         self.opaque = []  # 中身を調べられない本文
         self.links = []   # 後ろの文字までリンクになる URL
+        self.stamp_pending = 0  # 止めた本文のうち、同じコマンドの中で先に stamp しているものの数(dotfiles#196)
 
     def __bool__(self):
         return bool(self.files or self.inline or self.opaque or self.links)
@@ -142,20 +144,45 @@ class Found:
         self.inline += other.inline
         self.opaque += other.opaque
         self.links += other.links
+        self.stamp_pending += other.stamp_pending
 
 
 class Ctx:
     """1 つのコマンドの文字列を調べる間の状態。"""
 
-    def __init__(self, raw, cwd):
+    def __init__(self, raw, cwd, stamped=None):
         self.raw = raw
         self.cwd = cwd
+        self.stamped = [] if stamped is None else stamped  # 同じコマンドの中で、ここまでに stamp するパス
         self.heredocs = {}    # 一意の区切りの語 → ヒアドキュメントの中身
         self.written = {}     # 同じコマンドの中で書き込まれるファイル → 中身(読めなければ None)
         self.found = Found()
 
     def heredoc(self, delim):
         return self.heredocs.get(delim.lstrip("-")) if delim else None
+
+
+def note_stamp(args, ctx):
+    """args が「ja-review-gate.py stamp F...」なら、F を覚える。フックはコマンドの実行前に動くため、この記録はまだない。"""
+    names = [os.path.basename(a) for a in args]
+    if not (names[0].startswith("python") or names[0] in ("uv", "ja-review-gate.py")) or "ja-review-gate.py" not in names:
+        return
+    rest = args[names.index("ja-review-gate.py") + 1:]
+    if rest[:1] == ["stamp"]:
+        try:
+            ctx.stamped += [resolve(a, ctx.cwd) for a in positional(rest[1:])]
+        except ValueError:  # 案内のためだけの処理なので、読めないパスで判定を止めない
+            pass
+
+
+def note_blocked(path, ctx):
+    """止めた本文 path(絶対パス)を、同じコマンドの中で先に stamp していれば数える。
+    展開されない変数を含むパスは、どのファイルにも一致しうるものとして扱う。"""
+    for s in ctx.stamped:
+        in_dir = path.startswith(s.rstrip("/") + "/") and path.endswith(BODY_EXTS)
+        if path == s or in_dir or "$" in s or fnmatch.fnmatchcase(path, s):
+            ctx.found.stamp_pending += 1
+            return
 
 
 def check_file(path, ctx):
@@ -177,10 +204,12 @@ def check_file(path, ctx):
             scan_links(path, content, ctx)
         if content is None:
             ctx.found.opaque.append(path + "(同じコマンドの中で書き込む)")
+            note_blocked(p, ctx)
         elif has_japanese(content):
             digest_text = hashlib.sha256((content + NL).encode("utf-8")).hexdigest()
             if not os.path.exists(os.path.join(STAMP_DIR, digest_text)):
                 ctx.found.files.append(path + "(同じコマンドの中で書き込む)")
+                note_blocked(p, ctx)
         return
     for f in targets:
         try:
@@ -191,6 +220,7 @@ def check_file(path, ctx):
         scan_links(f, text, ctx)
         if has_japanese(text) and not is_stamped(f):
             ctx.found.files.append(f)
+            note_blocked(f, ctx)
 
 
 def heredoc_delim(text):
@@ -457,17 +487,17 @@ def skip_leading(seg, ctx):
             opt = seg[i]
             i += 1
             if word in SHELLS and not opt.startswith("--") and "c" in opt and i < len(seg):
-                ctx.found.merge(inspect(seg[i], ctx.cwd))
+                ctx.found.merge(inspect(seg[i], ctx.cwd, ctx.stamped))
                 return len(seg)
         if word == "timeout" and i < len(seg):
             i += 1  # 時間の引数
     return i
 
 
-def inspect(command, cwd):
+def inspect(command, cwd, stamped=None):
     if not mentions_target(command):
         return Found()
-    ctx = Ctx(command, cwd)
+    ctx = Ctx(command, cwd, stamped)
     text, ctx.heredocs = split_heredocs(command)
     try:
         tokens = tokenize(text)
@@ -493,6 +523,8 @@ def inspect(command, cwd):
                 inspect_apply(args, ctx)
             elif name == "publish-report":
                 inspect_publish(args, ctx)
+            else:
+                note_stamp(seg[i:], ctx)
         prev = (sep, seg)
     return ctx.found
 
@@ -509,7 +541,16 @@ def link_message(found):
 def message(found):
     if not (found.files or found.inline or found.opaque):
         return link_message(found)
-    lines = ["ja-review を通していない日本語の本文があるため、このコマンドを止めた"
+    lines = []
+    if found.stamp_pending:
+        lines += ["同じコマンドの中に記録(stamp)があることが、止めた原因である。"
+                  "フックはコマンドを実行する前に全体を検査するため、この記録はまだ行われていない。"
+                  "ja-review の指摘を反映した本文なら、記録までを別のコマンドで先に実行し、そのあとで投稿する。"
+                  "コマンドの全体を止めたため、同じコマンドに書いたほかの操作も実行されていない。"]
+        if len(found.files + found.inline + found.opaque + found.links) > found.stamp_pending:
+            lines += ["次の一覧には、ほかの原因で止めた本文もある。"]
+        lines += [""]
+    lines += ["ja-review を通していない日本語の本文があるため、このコマンドを止めた"
              "(~/.claude/hooks/ja-review-gate.py、tapoh22334/dotfiles#158)。"]
     lines += ["- 記録のない本文ファイル: " + f for f in found.files]
     lines += ["- コマンドに直接書いた日本語の本文: " + o for o in found.inline]
@@ -519,7 +560,8 @@ def message(found):
         "1. 本文をファイルに書く。コマンドに直接書いた本文は ~/tmp/ja-review/<日付>-<slug>/text.md などに移し、"
         "--body-file(gh api では -F body=@<ファイル>)で渡す。ファイルに書く操作は、投稿するコマンドとは別に実行する。",
         "2. ja-review スキルで本文をレビューし、指摘を反映する。",
-        "3. " + SELF + " stamp <ファイル> で記録し、同じコマンドを再実行する。",
+        "3. " + SELF + " stamp <ファイル> で記録する。記録は、投稿とは別のコマンドで先に実行する。"
+        "記録が終わってから、投稿するコマンドを再実行する。",
         "記録は本文の sha256 で照合する。記録のあとで本文を変えたら、2 と 3 をやり直す。",
     ]
     if found.links:

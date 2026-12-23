@@ -20,7 +20,8 @@
 
 Issue・PR・コメント・研究の報告では、フック(`~/.claude/hooks/ja-review-gate.py`)が、ja-review を通した記録のない
 日本語の本文を止める。本文はファイルに書き、`--body-file` などで渡す。ja-review の指摘を反映したら、
-`python3 ~/.claude/hooks/ja-review-gate.py stamp <ファイル>` で記録してから、作る・書き換える・投稿するコマンドを実行する。
+`python3 ~/.claude/hooks/ja-review-gate.py stamp <ファイル>` を別のコマンドで実行して記録してから、作る・書き換える・投稿するコマンドを実行する。
+フックはコマンドを実行する前に全体を検査するため、記録と投稿を `&&` などで 1 つのコマンドに連結すると止まる。
 記録は本文の sha256 で照合する。記録のあとで本文を変えたら、もう一度レビューし、記録する。
 コミット・アーティファクトの公開・MCP のツールでの投稿は、フックの対象にない。
 経緯は dotfiles#158(https://github.com/tapoh22334/dotfiles/issues/158)にある。
