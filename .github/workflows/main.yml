@@ -109,3 +109,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: ja-review-gate.py の回帰テスト
         run: bash config/claude/.claude/hooks/tests/test_ja_review_gate.sh
+
+  # スキルの利用の記録(フックの受け口・さかのぼり・集計・節点への記入)を、合成した入力で検査する
+  skill-usage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: python3 と zstd があることを確かめる(なければ失敗させ、試験を飛ばさない)
+        run: |
+          python3 --version
+          command -v zstd
+      - name: skill-usage.py の回帰テスト
+        run: python3 config/claude/.claude/hooks/tests/test_skill_usage.py
