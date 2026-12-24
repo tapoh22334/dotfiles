@@ -490,8 +490,7 @@ def measure_false_stop(g, args, until):
           + "、未分類 " + str(by_class[CLASS_UNKNOWN]["commands"]))
     for name, n in sorted(exceptions.items()):
         value("AC-44 例外の種類 " + name + ": " + str(n))
-    for r in rows:
-        print("  骨組み\t" + r["class"] + "\t" + str(r["count"]) + "\t" + r["skeleton"], flush=True)
+    # 骨組みは、標準出力に書かない(出力は結果のログとしてコミットされる)。evidence/measure-stopped.tsv にだけ書く
 
     with open(args.guard, "rb") as fh:
         digest = hashlib.sha256(fh.read()).hexdigest()
