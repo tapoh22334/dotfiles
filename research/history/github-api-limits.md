@@ -1,6 +1,7 @@
 ---
 id: github-api-limits
-kind: goal
+kind: question
+form: goal
 title: 並行するセッションが GitHub の API の上限で止まらずに、Issue の登録と CI の確認を続けられる
 status: active
 date: 2026-12-16

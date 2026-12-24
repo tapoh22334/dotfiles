@@ -1,6 +1,7 @@
 ---
 id: owner-wants-mechanism-not-rule
-kind: claim
+kind: proposition
+form: claim
 parent: 001-ja-review-gate
 decided_by: requester
 status: stated

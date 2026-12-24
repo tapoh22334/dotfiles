@@ -1,6 +1,7 @@
 ---
 id: 001-ja-review-gate
-kind: goal
+kind: question
+form: goal
 title: ja-review を通していない日本語の本文が、Issue・PR・コメント・研究の報告に載らない
 status: active
 date: 2026-12-16
