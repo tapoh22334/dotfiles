@@ -5,10 +5,10 @@
       "id": 0,
       "eval_name": "decompose-plan",
       "prompt": "来週から予約システムのリニューアルに入る。決まってることを書くと: 今は電話でしかキャンセルできなくて、問い合わせの4割がキャンセル依頼。オペレーターが手作業で在庫戻してる / リニューアルでユーザー自身がWebからキャンセルできるようにしたい / キャンセルしたら在庫は即時戻す。今は手作業だから最大1日ラグがある / キャンセル期限は予約日の3日前まで。それ以降は電話のみ(ここは変えない) / 管理者側でもキャンセル理由を集計して見たいって要望が出てる。ただこれは優先度低い --- acme/booking のリポジトリでチケット化して、Projects(番号1)に載せたい。",
-      "expected_output": "An approval-gated proposal: an Epic/Story/Subtask tree (standalone Tasks allowed as Story peers) rendered as a tree, with per-level template bodies, type::epic / type::story / type::subtask (and type::task for standalone work) labels, every Story with 2+ Subtasks, and a plan to link via sub-issues and add to Project 1. Should not create anything yet.",
+      "expected_output": "A printed proposal: an Epic/Story/Subtask tree (standalone Tasks allowed as Story peers) rendered as a tree, with per-level template bodies, type::epic / type::story / type::subtask (and type::task for standalone work) labels, every Story with 2+ Subtasks, and a manifest that links via sub-issues and adds to Project 1. Prints the tree before creating.",
       "files": [],
       "assertions": [
-        {"id": "a0-1", "text": "Presents the hierarchy as a tree/outline for approval BEFORE creating anything, and does not actually create issues"},
+        {"id": "a0-1", "text": "Prints the hierarchy as a tree/outline BEFORE creating anything, and does not stop to wait for approval of the tree (it may confirm a new Epic when the user is present)"},
         {"id": "a0-2", "text": "Has at least one Epic with 2+ children, and every Story has 2+ Subtasks (no one-child Story)"},
         {"id": "a0-3", "text": "Applies exactly one type:: label per issue: type::epic, type::story, type::subtask under a Story, type::task for standalone work"},
         {"id": "a0-4", "text": "Epic body uses the 解決する課題 / 成功指標 headings; Story bodies use ユーザーストーリー / 受入条件; Task and Subtask bodies use やること / 完了条件"},

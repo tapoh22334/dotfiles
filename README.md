@@ -16,7 +16,7 @@ Claude skills
 共通の指示だけを書き、その PC に固有の指示は `~/CLAUDE.md` に置く。`setup.sh` が自動で stow するので追加操作は不要。
 
 **他のリポジトリが所有するスキル**(value-forge の `vf-*`、claude-tower の
-`tower`、proactive-work)は `config/claude/.claude/skill-sources.yml` が台帳で、
+`tower` など)は `config/claude/.claude/skill-sources.yml` が台帳で、
 `setup.sh` → `scripts/sync-skill-sources.sh` が clone と配置を行う。スキルが
 どこにあるかはこの 1 ファイルで分かる。台帳に無い symlink は
 `scripts/sync-skill-sources.sh --check` が警告する(散らかり検査)。
