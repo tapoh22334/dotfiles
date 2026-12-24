@@ -28,12 +28,20 @@ CI の完了は、チェックの一覧で確かめる。完了の条件は、PR
 ## チェックが 0 件のとき
 
 - PR を作った直後は、チェックがまだ登録されていないことがある。間隔をおいて確かめる。
-- 間隔をおいても 0 件のままなら、理由を確かめる。ワークフローの `paths` などの絞り込みで実行されないなら、
-  手元で試験と検査を実行する。コマンドと結果を PR に書いたあとで、マージする。0 件のままマージしてよいのは、この場合だけである。
+- 間隔をおいても 0 件のままなら、理由を確かめる。0 件のままマージしてよいのは、次の 2 つの場合だけである。
+  どちらの場合も、手元で試験と検査を実行する。コマンドと結果と、0 件の理由を PR に書いたあとで、マージする。
+  - ワークフローの `paths` などの絞り込みで実行されない。
+  - リポジトリにワークフローが 1 つもない。`gh api repos/<owner>/<repo>/actions/workflows -q .total_count` の出力が
+    0 であることで確かめる。
 - PR のコンフリクトでワークフローが起動しないなら、コンフリクトを解く。
 - 0 件の理由がわからないなら、マージせずに利用者に渡す。
 
 ## gh pr が GraphQL の上限で失敗したとき
 
-マージを REST で代わりにする。`PUT repos/<owner>/<repo>/pulls/<n>/merge` のあと、
-`DELETE repos/<owner>/<repo>/git/refs/heads/<ブランチ>` を実行する。
+`gh pr` と `gh issue` の代わりに、`gh api` で REST を呼ぶ。REST の上限は、GraphQL の上限とは別に数えられる。
+日本語の本文はファイルに書く。ja-review の記録のあとで、`-F body=@<ファイル>` で渡す。
+
+- PR の作成:`gh api repos/<owner>/<repo>/pulls -f title=<題> -f head=<ブランチ> -f base=<取り込む先のブランチ> -F body=@<ファイル>`
+- Issue と PR へのコメント:`gh api repos/<owner>/<repo>/issues/<n>/comments -F body=@<ファイル>`
+- マージ:`gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge` のあと、
+  `gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<ブランチ>` を実行する。
