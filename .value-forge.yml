@@ -1,2 +1,4 @@
-# value-forge の設定。run-acceptance.sh が読む
-acceptance_runner: "python3 value/001-ja-review-gate/acceptance/run.py"
+# value-forge の設定。run-acceptance.sh と vf-construct が読む
+# acceptance_runner は、機能ごとの runner(value/<機能>/acceptance/run.py)を、VF_FEATURE で振り分けて実行する
+acceptance_runner: "python3 value/acceptance_runner.py"
+engine: native
