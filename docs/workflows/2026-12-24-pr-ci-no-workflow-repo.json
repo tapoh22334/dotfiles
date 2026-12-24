@@ -1,0 +1,121 @@
+{
+  "id": "2026-12-24-pr-ci-no-workflow-repo",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/214",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "minor": true,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": false,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "guides/pr-ci.md の「チェックが 0 件のとき」に、ワークフローが 1 つもないリポジトリの PR を手元の試験と検査の結果でマージしてよいことを足す。全体の CLAUDE.md の「0 件のままマージしてよい場合は、そこに書いた 1 つだけである」をガイドに合わせる。同じガイドの「gh pr が GraphQL の上限で失敗したとき」に、PR の作成と Issue のコメントの REST の書き方を足す。直すのは既にある文書 2 つ(config/claude/.claude/guides/pr-ci.md と config/claude/.claude/CLAUDE.md)だけで、minor の「既にある文書だけを直す」に当たる。Issue の本文は「ワークフローが 1 つもないリポジトリの扱いが書かれていない」「工程の列の ship の説明と、Issue からセッションを起動する仕組みの指示は、CI がないリポジトリでは手元の試験と検査の結果でマージすると書いている」と述べ、既にある 2 つの指示(config/issue-session/issue-session の 137 行目など)にガイドを合わせる修正である。新しい画面・コマンドはない。bug=false は、道具の不具合ではなく文書の食い違いを直すためである。installed=false は、~/.claude が ~/.dotfiles への symlink で、git pull のほかに導入の手順がないためである(2026-12-23-safe-close-catalog.json と同じ扱い)。"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#214 は起票済みである。Project に載っていることを確かめる。着手と委譲表と組んだ列をコメントし、PR の Closes で閉じる"
+    },
+    {
+      "part": "doc-change",
+      "why": "pr-ci.md の「チェックが 0 件のとき」に、ワークフローが 1 つもないリポジトリの場合を足す。確かめ方(gh api repos/<owner>/<repo>/actions/workflows -q .total_count が 0)と、条件(手元の試験と検査を実行し、コマンドと結果と 0 件の理由を PR に書く)を書く。「0 件のままマージしてよいのは、この場合だけである」を、場合が 2 つになることに合わせる。CLAUDE.md の「そこに書いた 1 つだけである」を、ガイドの場合の数に依らない文にする(数を書くと、次に場合を足すときに再び食い違う)。「gh pr が GraphQL の上限で失敗したとき」に、PR の作成(POST repos/<owner>/<repo>/pulls)と Issue のコメント(POST repos/<owner>/<repo>/issues/<n>/comments)の書き方を足す。書く前に、~/.claude/guides/ja-review-gate.md とフックを読み、本文をファイルで渡す書き方がフックの対象と合うことを確かめる。REST の 2 つの呼び出しは、GitHub の REST の文書の端点と引数に合わせ、この作業の PR の作成か Issue のコメントで 1 回ずつ実際に実行して確かめる。CLAUDE.md の「main への取り込みは PR 経由」のほかの文(個人以外のプロジェクトではマージしない、など)は変えない。保護されたファイルのため tools.Edit を値をすべて書いたスクリプトで呼ぶ。直した 2 つの文書を ja-review(言葉・文体)にかける"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。PR の前に research-history の「セッションの終わりに記録する」で判断と目録を判定し、書くものがあれば同じ PR に入れる(関係する節点は research/history/ci-wait-rest-floor.md)。PR の本文に、Issue の直し方の案 3 項ごとの確認の結果と compose.py notice の出力を書く。公開のリポジトリなので、非公開のリポジトリの内容は書かない。本文は ja-review と stamp のあとで渡す。このリポジトリには CI(.github/workflows/main.yml)があるため、gh-ci-wait で待ち、完了の条件を満たしたら gh pr merge --delete-branch でマージする。master へのマージはリリースやデプロイを起動しない。そのあと ~/.dotfiles で git pull --ff-only を実行し、~/.claude/guides/pr-ci.md と ~/.claude/CLAUDE.md から新しい文が読めることを確かめる(Issue の完了とする範囲にある。~/.dotfiles のほかの未コミットの変更には触らず、拒否されたら stash や checkout をせずに止めて報告する)"
+    },
+    {
+      "part": "safe-close",
+      "why": "#214 に結果と判断と PR の URL をコメントし(ja-review と stamp のあと)、auto-run・auto-running のラベルを外す。台帳のファイルを消し、提案箱の振り返りをして、Tower で完了にする。worktree は削除しない(issue-session gc が削除する、と起動の指示にある)"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "CI のないリポジトリの PR は、手元の試験と検査の結果でマージする",
+      "origin": "owner",
+      "commitment": "tentative",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/214 の本文(提案箱の解析が書いた「直し方の案」に、所有者が auto-run を付けて実行を頼んだ。本人の言葉ではなく案の了承のため仮決めにする)"
+    },
+    {
+      "text": "範囲は PR のマージと、~/.dotfiles への git pull --ff-only での取り込みと確認まで。リリース・配布はしない",
+      "origin": "owner",
+      "commitment": "firm",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/214 の「完了とする範囲」"
+    },
+    {
+      "text": "gh-ci-wait の待ち時間(#172)は扱わない。ship の説明(ways-of-working の parts.json)と issue-session の指示は変えない",
+      "origin": "session",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/214 の「直し方の案」の 4 項目と、直す対象の列挙"
+    },
+    {
+      "text": "CLAUDE.md には場合の数を書かず、ガイドを指す文にする",
+      "origin": "session",
+      "source": "この列の doc-change の段"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "新しく書く確かめ方(actions/workflows の total_count)を実行して確かめる手順がない",
+            "severity": "note",
+            "resolution": "doc-change の段で、このリポジトリ(0 でない)と、ワークフローのないリポジトリ(0)で 1 回ずつ実行し、結果を PR に書く"
+          },
+          {
+            "claim": "ワークフローはあるが pull_request で起動しないリポジトリの扱いが、書く文しだいで読みが分かれる",
+            "severity": "note",
+            "resolution": "Issue の案は total_count が 0 の場合だけを求めるため、場合は足さない。ワークフローがあるのに起動しない場合は、既にある「理由を確かめる」「わからないなら利用者に渡す」の文に残す。報告に書く"
+          },
+          {
+            "claim": "CLAUDE.md に場合の数を書かない直し方は、Issue の案の文言「ガイドの場合の数に合わせる」と違う",
+            "severity": "note",
+            "resolution": "PR の本文と Issue のコメントに、文言どおりにしなかったことと理由を書く"
+          },
+          {
+            "claim": "REST で PR を作ったあとに gh pr create も実行すると失敗する。Closes と帰属の行、フックを通る渡し方の明記がない",
+            "severity": "note",
+            "resolution": "PR は REST(POST pulls)だけで作る。本文のファイルに Closes と帰属の行を入れ、-F body=@<ファイル> で渡す。ガイドにもこの渡し方で書く"
+          },
+          {
+            "claim": "premises の 1 項目の origin が owner であるが、Issue の本文は提案箱の解析の結果で、依頼者本人の言葉かは確かめられない",
+            "severity": "note",
+            "resolution": "commitment は tentative のままにし、source に、提案箱の解析が書いた本文であることを足す"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "at_pass": {
+      "at": "2026-12-24T09:44:26+09:00",
+      "head": "cc21db73d48c3fcd814f3c5163603d8199e51398",
+      "base": "origin/master",
+      "changed": []
+    }
+  }
+}
