@@ -32,8 +32,8 @@ Each step produces a file or a decision the next step depends on.
 | # | Step | Output | Who decides |
 |---|------|--------|-------------|
 | 1 | Find what already exists | list of past drafts, decisions, brand docs | — |
-| 2 | Context doc (`product-marketing` skill) | `.agents/product-marketing.md` | owner fills the judgment fields |
-| 3 | Copy (`copywriting` skill, then the rules below) | subtitle, promo, description, ja + en | owner picks among 2–4 options per field |
+| 2 | Context doc (`product-marketing` skill) | `.agents/product-marketing.md` | Claude fills the fields with its recommendations, marked as provisional; the owner is asked only for the facts only they know |
+| 3 | Copy (`copywriting` skill, then the rules below) | subtitle, promo, description, ja + en | Claude writes one recommended draft per field and keeps the rejected options in the metadata doc; the owner checks the whole listing before submission |
 | 4 | Fact check every line against the code | claim → file:line table in the metadata doc | — |
 | 5 | Keywords | 100-char lists, ja + en | launch with an estimate, revise later |
 | 6 | Review notes | Notes text | — |

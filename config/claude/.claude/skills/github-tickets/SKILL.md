@@ -262,7 +262,7 @@ Find out what's already there: the repo, the target Project, existing Epics that
 
 If the user handed you a plan or doc, read it fully. The decomposition should reflect *their* structure where it exists, not one you invented.
 
-### 2. Take the structured tree, show it, then wait
+### 2. Take the structured tree, print it, then create
 
 **One standalone item** (a bug, a chore, a single change, an idea) needs no tree, so
 do not open structuring-work for it. Write this one line where the work is recorded,
@@ -282,8 +282,8 @@ as raw items (a plan, 残件, a Backlog.md export), run structuring-work first; 
 slice the tree here. This skill does not change levels, merge, or drop nodes — it
 registers what structuring-work produced.
 
-Show the tree with titles and one-line intents before creating anything, and ask
-for approval.
+Always print the tree with titles and one-line intents before creating anything, so
+the record exists. Do not wait for approval.
 
 ```
 Epic: 予約キャンセルをセルフサービス化する  [type::epic]
@@ -296,13 +296,13 @@ Epic: 予約キャンセルをセルフサービス化する  [type::epic]
 
 A real Story has 2+ Subtasks; the second Story shows one to keep the example short.
 
-This gate matters because issue creation is hard to undo — closing an issue leaves it visible forever, and a mis-sliced hierarchy pollutes the repo and the board for everyone. The tree is cheap to fix; twelve issues are not.
+Run the checks before creating: structuring-work's 検査表 on the tree, then the preflight of `apply.sh` in step 3. They matter because issue creation is hard to undo — closing an issue leaves it visible forever, and a mis-sliced hierarchy pollutes the repo and the board for everyone. The tree is cheap to fix; twelve issues are not.
 
-Approval is per-batch, not standing. A new request means a new tree and a new approval. If the user has explicitly said to run without stopping (e.g. full-auto), proceed — but still print the tree first so the record exists.
+Confirm with the user only when the tree contains a new Epic (a decision to invest) and that decision meets the conditions in `~/.claude/CLAUDE.md` under「利用者に聞く判断は、上流の分岐点に限る」. When to confirm and when to file the Epic provisionally is in the Epic row of structuring-work's level table. If the user is away, write in the Epic's body that it is the AI's provisional decision, and proceed.
 
 ### 3. Write a manifest, then apply it
 
-Write the approved tree as a YAML manifest and hand it to `scripts/apply.sh`. This holds for a single issue too — a one-node `tasks:` manifest. Do not issue `gh issue create` by hand: it skips the type label, the board, and verify.
+Write the checked tree as a YAML manifest and hand it to `scripts/apply.sh`. This holds for a single issue too — a one-node `tasks:` manifest. Do not issue `gh issue create` by hand: it skips the type label, the board, and verify.
 
 Before `apply.sh`, run the `ja-review` skill on the manifest's Japanese titles and bodies, and fix the manifest to reflect its findings. Once the findings are reflected, run `python3 ~/.claude/hooks/ja-review-gate.py stamp <manifest>` as its own command, and only then run `apply.sh`. The rule itself lives in `~/.claude/CLAUDE.md`; it is repeated here because a run that follows only these steps reaches `apply.sh` without it. craft-lab#425 was filed that way, and its title carried wording the later PR review had to correct.
 
