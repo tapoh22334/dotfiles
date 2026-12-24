@@ -5,6 +5,16 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
+# 全体のフック(global-githooks/)が登録してあれば、先に実行する。このリポジトリは core.hooksPath を
+# .githooks にしているため、全体の core.hooksPath が使われない。SECRET_GUARD_NO_CHAIN=1 は、
+# 全体のフックに、リポジトリ自身のフック(.git/hooks)を実行させない指定である(検査は省かれない)。
+# 全体のフックがないマシンでは、下の検査だけを実行する。
+global_hooks=$(git config --global --includes --type=path --get core.hooksPath 2>/dev/null || true)
+if [ -n "$global_hooks" ] && [ -f "$global_hooks/pre-commit" ] && [ -x "$global_hooks/pre-commit" ] &&
+  [ ! "$global_hooks/pre-commit" -ef "$0" ]; then
+  SECRET_GUARD_NO_CHAIN=1 "$global_hooks/pre-commit" "$@"
+fi
+
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: gitleaks が見つからないためコミットを止めた(brew install gitleaks)" >&2
   exit 1

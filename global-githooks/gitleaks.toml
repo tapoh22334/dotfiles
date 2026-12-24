@@ -1,0 +1,14 @@
+# 全体のフック(global-githooks/)が、リポジトリに .gitleaks.toml がないときに使う設定である。
+# gitleaks の標準の規則に、秘密を入れる慣習のファイル名の規則だけを足す。
+# 公開のリポジトリ向けの規則(内部のアドレスなど)は、各リポジトリの .gitleaks.toml に書く。
+title = "global-githooks"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "sensitive-file"
+description = "秘密を入れる慣習のファイル(環境変数のファイル、鍵、認証情報)"
+path = '''(^|/)(\.env(\.[^/]+)?|\.env_file|\.envrc|\.credentials(\.json)?|\.credentials_rsaparams|credentials|\.git-credentials|id_(rsa|ed25519|ecdsa|dsa)[^/]*|[^/]+\.(pem|key|p12|pfx|p8|ppk|kdbx|tfvars)|cloudflare\.ini|\.netrc|\.pgpass)$|(^|/)\.secrets/'''
+[[rules.allowlists]]
+paths = ['''\.(example|sample|template|dist)$''', '''\.pub$''']

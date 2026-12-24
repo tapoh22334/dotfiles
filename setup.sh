@@ -84,6 +84,16 @@ EOF
 }
 setup_git_local_config
 
+# >>> global-secret-hooks
+# Global git hooks: scan every repository on this machine with gitleaks before
+# commit and push. Registers core.hooksPath in ~/.gitconfig.local, so it runs
+# after the file above exists. See README "全体のフック".
+echo "🔒 Registering global secret hooks..."
+if ! ./scripts/setup-global-hooks.sh; then
+  echo "⚠️  Warning: 全体のフックを登録できなかった。上の出力の手順のあとで ./scripts/setup-global-hooks.sh を実行する(残りの処理は続ける)"
+fi
+# <<< global-secret-hooks
+
 # Install tmux plugin manager (TPM) and plugins
 if [ ! -d "$HOME/.tmux/plugins/tpm" ]; then
     echo "🔌 Installing tmux plugin manager (TPM)..."
