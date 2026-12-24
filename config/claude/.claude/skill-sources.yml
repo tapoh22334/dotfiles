@@ -61,12 +61,8 @@ sources:
       tower: skills/tower
     skills: [tower]
 
-  - name: proactive-work
-    repo: tapoh22334/proactive-work
-    path: ~/proactive-work
-    install: install.sh
-    skills: [proactive-work]
-
 # 別のマネージャが置くもの。警告しないが、ここに書く(把握はしておく)。
 unmanaged:
   - doc-coauthoring   # ~/.agents/skills のマネージャ
+  - gomboc-naming     # 別のリポジトリが置く(専用の clone からリンクする)
+  - room-regen        # 別のリポジトリが置く(専用の clone からリンクする)
