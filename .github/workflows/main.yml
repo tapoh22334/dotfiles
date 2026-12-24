@@ -79,3 +79,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: ja-review-gate.py の回帰テスト
         run: bash config/claude/.claude/hooks/tests/test_ja_review_gate.sh
+      # 秘密の値の検査を省くコマンドと、値を表示するコマンドを止めるフックの回帰テスト
+      - name: secret-guard.py の回帰テスト
+        run: bash config/claude/.claude/hooks/tests/test_secret_guard.sh
+      # 全体の git のフックと導入のスクリプトの回帰テスト。gitleaks がない環境では、代わりのスクリプトで分岐を確かめる
+      - name: 全体のフックの回帰テスト
+        run: bash scripts/tests/test_global_hooks.sh
