@@ -82,5 +82,8 @@ Before writing, read the rules of every viewpoint that applies to the text.
 ```
 
 Apply the fixes only when the user asked for the text to be fixed, or when
-CLAUDE.md says to reflect the findings. Then apply every finding except 要確認,
-and ask about those.
+CLAUDE.md says to reflect the findings. Then apply every finding. For a 要確認
+item, decide by the reading you recommend, apply the fix, and leave one line on how
+you read it where the text's record is kept (such as a comment on the PR or Issue).
+Ask the user only about an item that depends on a fact or an intention only they
+know. If they are away, take the recommended reading and record it the same way.
