@@ -1,0 +1,822 @@
+{
+  "feature": "002-global-secret-hooks",
+  "note": "構築の段(vf-construct、エンジンは native)の要求充足マップである。実装の箇所は、ファイルと、関数か区画の名前で書いた(行番号は書かない)。検証の件の名前は、2026-12-24 に 2 つの回帰テストを実行した出力から写した。全体のフックの回帰テストは、code-review の段の指摘を直したあとの実行で、本物の gitleaks 8.30.1 で ok 139・FAIL 0・skip 0 であった。セッションのフックの回帰テストは、code-review の段の指摘を直したあとの実行で ok 442・FAIL 0 であった。「適用の段で確かめる」と書いた検証は、構築の段では実行していない。",
+  "requirements": {
+    "REQ-002-001": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の register()(マシンごとの設定に core.hooksPath を書く)",
+        "global-githooks/ の 20 の symlink(git が、全体の設定の core.hooksPath から実行する)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-1 新しく clone したリポジトリで、試験用の秘密の値を含むコミットが、設定なしで止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-16 登録の前に作ったリポジトリで、試験用の秘密の値を含むコミットが止まる」",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-52。構築の段では未実施)",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-53。構築の段では未実施)"
+      ]
+    },
+    "REQ-002-002": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の pre-commit の分岐(gitleaks git --pre-commit --staged --redact --no-banner --config の実行と、終了コードの扱い)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-1 新しく clone したリポジトリで、試験用の秘密の値を含むコミットが、設定なしで止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 コミットでは検査が 1 回だけ実行され、commit-msg の名前では実行されない」",
+        "scripts/tests/fake-gitleaks.sh(決めた形でない呼び出しを、終了コード 126 で拒否する)"
+      ]
+    },
+    "REQ-002-003": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の pre-commit の分岐(検出がなく、repo_hook() が何も返さなければ exit 0)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-2 値を含むファイルをステージから外すと、同じリポジトリでコミットができる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 秘密の値を含まない変更は、コミットも push も終了コード 0 で終わる」"
+      ]
+    },
+    "REQ-002-004": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の 2 つの gitleaks の実行(どちらも --redact 付き)",
+        "global-githooks/secret-guard-hook の show_detail()(表示するコマンドも --redact 付き)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-1 gitleaks は、--redact を付けて実行される」",
+        "scripts/tests/test_global_hooks.sh の件「AC-1 止めたときの出力に、試験用の秘密の値の文字列がない」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 push を止めたときの出力に、試験用の秘密の値の文字列がない」",
+        "scripts/tests/test_global_hooks.sh の件「AC-14 止めたときの出力に、検出の場所と Fingerprint を表示するコマンドが、--redact を付けた形で出る」",
+        "scripts/tests/fake-gitleaks.sh(--redact のない呼び出しを拒否する)"
+      ]
+    },
+    "REQ-002-005": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の pre-push の while の繰り返し(範囲の作り方と、範囲ごとの gitleaks git --log-opts の実行)",
+        "global-githooks/secret-guard-hook の push_remote()(push 先が名前のあるリモートかと、pushurl の設定があるかを判定する)と、範囲に足す --not --remotes=<名前>",
+        "global-githooks/secret-guard-hook の is_zero()",
+        "scripts/scan-before-global-hooks.sh の push_remote() と範囲の指定(適用の前に、同じ考え方の範囲を検査する)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-4 既にある枝への push の検査の範囲は、リモートの側の ID から手元の ID までのうち、push 先のリモートの枝から到達できないコミットである」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 新しい枝の最初の push の検査の範囲は、push 先のリモートの枝から到達できないコミットである」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 リモートの側のコミットが手元にない push は、新しい枝と同じ範囲で検査される」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 push 先のリモートに既にあるコミットをマージした枝の push は、そのコミットを検査せず、終了コード 0 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 push 先のリモートに既にあるコミットの上に作った新しい枝の最初の push は、終了コード 0 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 URL を直接指定した、既にある枝への push の検査の範囲は、リモートの側の ID から手元の ID までである」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 URL を直接指定し、リモートの側のコミットが手元にない push は、手元の ID から到達できるコミットの全部が検査される」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 別のリモートにだけあるコミットは、push 先のリモートへの最初の push で検査され、push が止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 URL を直接指定した新しい枝の push は、除外なしで検査され、ほかのリモートにあるコミットで止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 リモートの名前に glob の文字があるときは、除外なしで検査され、ほかのリモートにあるコミットで止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 pushurl が取得の URL と別のリポジトリを指すリモートへの push は、除外なしで検査され、追跡の枝にあるコミットで止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 適用の前の検査の道具は、pushurl のあるリモートの追跡の枝を除かずに検査し、追跡の枝にあるコミットを検出する」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 push 先のリモートの名前が、ほかのリモートの名前の先頭の部分であるときは、除外なしで検査され、push が止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 適用の前の検査の道具は、追跡先のないときは origin を push 先とし、push 先に既にあるコミットを検出しない」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 適用の前の検査の道具は、追跡先のリモートにないコミットを、ほかのリモートにあっても検出する」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 適用の前の検査の道具は、リモートのない作業ツリーでは、直近の上限までのコミットだけを検査し、上限を出力する」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 検査を通らずに作られたコミットが、新しい枝の最初の push で止まり、リモートに枝ができない」"
+      ]
+    },
+    "REQ-002-006": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の pre-push の繰り返しの中の「is_zero \"$local_id\" && continue」"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-27 枝を削除する push は、gitleaks を実行せず、終了コード 0 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-27 枝の削除とほかの枝の更新を 1 回の push で実行すると、更新の行の範囲だけが検査される」"
+      ]
+    },
+    "REQ-002-007": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の repo_hook()(git rev-parse --git-common-dir の下の hooks を見る)",
+        "global-githooks/secret-guard-hook の pre-commit と pre-push の末尾(SECRET_GUARD_CHAINED=1 を付けて、\"$@\" で実行する)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-7 検査と、リポジトリ自身の pre-commit・commit-msg・pre-push が、それぞれ 1 回ずつ実行される」",
+        "scripts/tests/test_global_hooks.sh の件「AC-7 リポジトリ自身のフックは、git が渡した引数と同じ引数を受け取り、SECRET_GUARD_CHAINED が 1 である」",
+        "scripts/tests/test_global_hooks.sh の件「AC-7 git worktree で作った作業ツリーでのコミットでも、主のリポジトリの hooks のフックが実行される」",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-55。構築の段では未実施)"
+      ]
+    },
+    "REQ-002-008": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の pre-push(標準入力を mktemp のファイルに取り、リポジトリ自身のフックに <\"$input\" で渡す)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-7 リポジトリ自身の pre-push が標準入力から受け取った行は、git が渡した行と同じである」",
+        "scripts/tests/test_global_hooks.sh の件「AC-27 枝を削除する push で、リポジトリ自身の pre-push は、git が渡した行と同じ標準入力を受け取る」"
+      ]
+    },
+    "REQ-002-009": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の case の「*)」の分岐(find_gitleaks を呼ぶ前に、repo_hook() の結果を exec する。なければ exit 0)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-8 素通しのフック名 18 で、リポジトリ自身のフックが同じ引数と標準入力を受け取り、その終了コードで終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-8 リポジトリ自身のフックがなければ、素通しのフック名は終了コード 0 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-5 gitleaks がなくても、素通しのフック名 18 のすべてで、終了コード 0 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 コミットでは検査が 1 回だけ実行され、commit-msg の名前では実行されない」"
+      ]
+    },
+    "REQ-002-010": {
+      "implemented_by": [
+        "global-githooks/ の symlink(pre-commit・pre-push と素通しのフック名 18。どれも secret-guard-hook を指す)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-8 全体のフックのディレクトリには 20 の名前の symlink があり、reference-transaction の名前のファイルはない」"
+      ]
+    },
+    "REQ-002-011": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の、設定を選ぶ箇所(作業ツリーの直下の .gitleaks.toml があれば config にし、なければ $here/gitleaks.toml)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-1 検査に、全体の検査の設定が使われる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-14 .gitleaks.toml を置いたリポジトリでは、検査にその設定が使われる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-15 作業ツリーの直下に .gitleaks.toml があれば、検査にその設定が使われる」"
+      ]
+    },
+    "REQ-002-012": {
+      "implemented_by": [
+        "global-githooks/gitleaks.toml([extend] の useDefault = true、規則 sensitive-file、allowlist の paths)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-3 秘密を入れる慣習の名前のファイルは、どれもコミットが止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-3 末尾が 5 つのどれかである名前のファイルは、どれもコミットが通る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-3 内部のアドレスとメールアドレスを書いたファイルのコミットは通る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-1 秘密を入れる慣習の名前のファイルをステージしたコミットも止まる」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-37 当たる名前の一覧は、全体の検査の設定の規則に当たる」"
+      ]
+    },
+    "REQ-002-013": {
+      "implemented_by": [
+        "gitleaks 自身の機能である。global-githooks/secret-guard-hook は、3 つの逃がし方を無効にするオプションを渡さず、リポジトリの .gitleaks.toml を設定に使う"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-14 行の末尾に gitleaks:allow を書いた行は、コミットが通る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-14 印を付けていない別の行に試験用の秘密の値を足すと、コミットは止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-14 .gitleaksignore に足した検出は、コミットが通る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-14 リポジトリの .gitleaks.toml の allowlist に足したファイルは、コミットが通る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-14 ファイルの名前の検出は、行の末尾に gitleaks:allow を書いても、コミットが止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-14 .gitleaksignore に <パス>:sensitive-file:0 の 1 行を書くと、その名前のファイルのコミットが通る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-14 .gitleaksignore に <パス>:sensitive-file:0 の 1 行があると、その名前のファイルを含むコミットの push が通る」"
+      ]
+    },
+    "REQ-002-014": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の find_gitleaks() と GITLEAKS_FALLBACK_DIRS",
+        "scripts/setup-global-hooks.sh の find_gitleaks() と GITLEAKS_FALLBACK_DIRS(同じ一覧)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-20 PATH と既定の場所の複数に gitleaks があるときは、PATH、次に既定の場所の決めた順で、最初に見つかったものが使われる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-20 PATH に gitleaks の置き場がなくても、秘密の値を含まないコミットは通り、試験用の秘密の値を含むコミットは止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-20 導入のスクリプトも、同じ探し方で gitleaks を見つけて登録する」"
+      ]
+    },
+    "REQ-002-015": {
+      "implemented_by": [
+        ".githooks/pre-commit の、全体のフックを呼ぶ箇所(git config --global --includes --type=path --get core.hooksPath の結果を、SECRET_GUARD_NO_CHAIN=1 で実行する)",
+        ".githooks/pre-push の、標準入力を一時ファイルに取る箇所と、全体のフックを呼ぶ箇所(AI のレビューより前にある)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の AC-10 の件(5 件。検査の回数、環境変数、標準入力、順序)"
+      ]
+    },
+    "REQ-002-016": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の install_shim() と shim_body()"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-12 設定が自身の .git/hooks を指すリポジトリに、pre-commit と pre-push の呼び出すファイルが、実行できる権限で置かれる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-12 リポジトリの設定の core.hooksPath は、実行の前と同じ値である」",
+        "scripts/tests/test_global_hooks.sh の件「AC-12 呼び出すファイルを置いたリポジトリで、試験用の秘密の値を含むコミットは止まり、含まないコミットと push は通る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-12 設定の値が相対の場所でも、呼び出すファイルが置かれる」",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-56。構築の段では未実施)"
+      ]
+    },
+    "REQ-002-017": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の shim_body()(SECRET_GUARD_NO_CHAIN=1 exec \"$hook\" \"$@\")"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-12 全体のフックは、SECRET_GUARD_NO_CHAIN が 1 の状態で、git が渡した引数と標準入力を受け取る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-12 環境変数 SECRET_GUARD_CHAINED を export しても、呼び出すファイルを置いたリポジトリで、試験用の秘密の値を含むコミットと push は止まる」"
+      ]
+    },
+    "REQ-002-018": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の status()"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-21 作業ツリーごとに 1 行で、場所、リポジトリの設定の core.hooksPath の有無、呼んでいるかどうかが出力される」",
+        "scripts/tests/test_global_hooks.sh の件「AC-22 全体の設定に core.hooksPath がないと、どの作業ツリーも「呼んでいない」と出力される」",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-57。構築の段では未実施)"
+      ]
+    },
+    "REQ-002-019": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の status()、own_hooks_path()、calls_global()"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-21 設定のない作業ツリーと、両方のフックが全体のフックを呼ぶ作業ツリーだけが「呼んでいる」である」"
+      ]
+    },
+    "REQ-002-020": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh(リポジトリに書くのは install_shim() だけである。register()・unregister() は $local_config だけに書き、status() は読むだけである)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の AC-23 の件(3 件。設定とフックのディレクトリの、実行の前後の差分)",
+        "scripts/tests/test_global_hooks.sh の件「AC-12 リポジトリの設定の core.hooksPath は、実行の前と同じ値である」"
+      ]
+    },
+    "REQ-002-021": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の strip_heredocs()・tokenize()・segments()(単純なコマンドに分ける。ヒアドキュメントの本文と、case の型の語を除く)",
+        "config/claude/.claude/hooks/secret-guard.py の tokenize() の subs と close_paren()・close_dquote()・close_backtick()、inspect()(二重引用符の中のコマンド置換を取り出して判定する)",
+        "config/claude/.claude/hooks/secret-guard.py の strip_prefix() と WRAPPERS(代入と sudo・env・command・nohup・time・timeout を外す。command -v と -V のあとの語は判定しない)",
+        "config/claude/.claude/hooks/secret-guard.py の check_words()・shell_script()・ssh_command()・find_commands()(包んだ形)",
+        "config/claude/.claude/hooks/secret-guard.py の check_git() と GIT_GLOBAL_VALUE(git と下位コマンドの間のオプション)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の AC-32 の件(43 件。包んだ形ごとの止める件と通す件)",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 二重引用符の中のコマンド置換の中の表示」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-33 区切りの語に - がある(一重の引用符)」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-33 <<- の形(引用符なし。終わりの行の先頭がタブ)」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-33 ヒアドキュメントで書いたコミットの文の中の .env・env・--no-verify・コマンド置換」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-38 command -v env」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-38 case の型としての set と env」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 bash -c の文字列の中の表示」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 ssh のあとの表示」"
+      ]
+    },
+    "REQ-002-022": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の no_verify() と GUARDED[\"commit\"]"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 git commit --no-verify」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 git commit -n」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 git commit -nm(短いオプションの束)」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 git commit -an(短いオプションの束)」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 指定を外した git commit -am」",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-59。構築の段では未実施)"
+      ]
+    },
+    "REQ-002-023": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の no_verify() と GUARDED(push・merge・am・pull・rebase)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 git push --no-verify」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 git merge --no-verify」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 git am --no-verify」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 git pull --no-verify」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 git rebase --no-verify」"
+      ]
+    },
+    "REQ-002-024": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の check_git()(-c と --config-env の値の名前を小文字にして比べる。GIT_CONFIG_ENV の代入を見る)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 git -c core.hooksPath= を付けた commit」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 git --config-env=core.hooksPath= を付けた push」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 GIT_CONFIG_GLOBAL= の代入のあとの rebase」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 GIT_CONFIG_COUNT= の代入のあとの am」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 設定の名前が大文字の -c」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 検査をしない下位コマンドでの -c core.hooksPath=」"
+      ]
+    },
+    "REQ-002-025": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の check_git_config()"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 git config --global の書き込み」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 git config --system の書き込み」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 git config -f の書き込み」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 git config --global の削除」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 リポジトリの設定の --unset-all」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 リポジトリの設定の unset」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 値が /dev/null の書き込み」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 値が空の文字列の書き込み」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-31 ほかの設定の --unset」"
+      ]
+    },
+    "REQ-002-026": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の no_verify()(-n を見るのは commit だけである。値を取るオプションの引数を読み飛ばす)",
+        "config/claude/.claude/hooks/secret-guard.py の check_git_config()(読むだけの形と、リポジトリの設定への書き込みを通す)",
+        "config/claude/.claude/hooks/secret-guard.py の hook()(tool_name が Bash でなければ何もしない)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の AC-33 の件(66 件。通す形と、Bash 以外の道具)"
+      ]
+    },
+    "REQ-002-027": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の import(fnmatch・json・os・re・sys だけ)。フックの経路に、ファイルを開く処理と外部のコマンドの実行がない",
+        "config/claude/.claude/settings.json の PreToolUse の matcher が Bash の項(secret-guard.py の項と、ja-review-gate.py の項)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の AC-34 の件(6 件。登録の項、timeout、指すファイル、読み込むモジュール)",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-33 gitleaks も登録もない環境でも、検査を省く指定を止める」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-33 gitleaks も登録もない環境でも、値の表示を止める」",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-58。構築の段では未実施)"
+      ]
+    },
+    "REQ-002-028": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の check_words() の DISPLAY の分岐、display_files()、is_sensitive()",
+        "config/claude/.claude/hooks/secret-guard.py の names_secret()・is_sensitive_glob() と GLOB_SAMPLES・GLOB_EXT_RE・GLOB_ORDINARY(glob で書いた名前を、慣習の名前の代表と照合する)",
+        "config/claude/.claude/hooks/secret-guard.py の segments()(入力のリダイレクトの元のファイルを集める)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 表示するコマンドの一覧が 32 である」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 表示するコマンド cat」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 入力のリダイレクトで指定した cat」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 場所を付けた名前」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 秘密を入れる慣習の名前でないファイルの表示」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 glob で指定した cat(.env*)」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 glob で指定した cat(.en?)」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 glob で指定した grep(.env*)」",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-60。構築の段では未実施)"
+      ]
+    },
+    "REQ-002-029": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の check_git_display() と GIT_DISPLAY"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 git show でその名前を指す」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 git diff でその名前を指す」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 git blame でその名前を指す」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 git cat-file でその名前を指す」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 git grep でその名前を指す」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 git log -p でその名前を指す」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 -p がなく、その名前を指す git log」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 glob でその名前を指す git diff」"
+      ]
+    },
+    "REQ-002-030": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の strip_prefix()(後ろにコマンドのない env)と、check_words() の printenv と export の分岐",
+        "config/claude/.claude/hooks/secret-guard.py の check_words() の set の分岐と、declare・typeset の分岐(lists_variables())",
+        "config/claude/.claude/hooks/secret-guard.py の PROC_ENVIRON_RE と、check_words() の DISPLAY の分岐と入力のリダイレクトの分岐(/proc/self/environ と /proc/<数字>/environ)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 引数のない env」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 引数のない printenv」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 引数のない export」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 export -p」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 引数のない set」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 set のあとに grep を続ける」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 名前の指定のない declare -p」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 名前の指定のない declare -x」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 名前の指定のない typeset -p」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 cat /proc/self/environ」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 cat /proc/<数字>/environ」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 入力のリダイレクトで読む /proc/self/environ」"
+      ]
+    },
+    "REQ-002-031": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の display_files()(sed の -i と、grep の -c・-q・-l・-L は None を返す)と grep_files()",
+        "config/claude/.claude/hooks/secret-guard.py の DISPLAY(wc・ls・stat・test・source・cp・mv・rm・chmod・docker を含めていない)",
+        "config/claude/.claude/hooks/secret-guard.py の EXCLUDED_RE、strip_prefix()、check_words() の printenv の分岐"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の AC-38 の件(99 件。通す形と、最も近い止める形)",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-36 理由の文が示す names のコマンドを通す」"
+      ]
+    },
+    "REQ-002-032": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の SENSITIVE_RE・EXCLUDED_RE・is_sensitive()(glob で書いた名前は、is_sensitive_glob() が別に判定し、規則とは照合しない)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の AC-37 の件(5 件。全体の検査の設定から正規表現を読み、同じ名前の一覧で比べる。glob の 2 件は、フックの判定だけを確かめる)",
+        "scripts/tests/test_global_hooks.sh の件「AC-3 秘密を入れる慣習の名前のファイルは、どれもコミットが止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-3 末尾が 5 つのどれかである名前のファイルは、どれもコミットが通る」"
+      ]
+    },
+    "REQ-002-033": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の cmd_names()・names_of()・json_keys()・NAME_RE"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-36 KEY=VALUE の形のファイルでは、変数の名前だけが出力される」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-36 JSON のファイルでは、キーの名前だけが出力される」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-41 形が分からないファイルでは、行数だけが出力される」",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-60。構築の段では未実施)"
+      ]
+    },
+    "REQ-002-034": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の cmd_names()(paths が空のとき、os.environ の名前を出力する)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-40 ファイルを指定しない names は、環境変数の名前を出力する」"
+      ]
+    },
+    "REQ-002-035": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の cmd_names() と names_of()(値を出力する経路がない)。main() は、例外の種類だけを出力する",
+        "names は config/claude/.claude/hooks/secret-guard.py の中にあり、PATH に置くファイルを作っていない"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-36 names の標準出力と標準エラーに、試験用の値が 0 回である」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-36 names の下位コマンドは、セッションのフックと同じファイルにある」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-40 標準出力と標準エラーに、試験用の値が 0 回である」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-41 どの実行でも、標準出力と標準エラーに、試験用の値が 0 回である」"
+      ]
+    },
+    "REQ-002-036": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の display_message() と local_path()"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 理由の文に、当たったコマンドとファイルの名前がある」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 理由の文に、名前だけを読むコマンドがある」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 理由の文に、値を表示せずに使う方法がある」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 git の履歴の理由の文に、コマンドとファイルの名前と 2 つの方法がある」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 環境変数の一覧の理由の文に、2 つの方法がある」"
+      ]
+    },
+    "REQ-002-037": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の bypass_message() と README_SECTION"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 理由の文に、当たった指定と README の節の名前がある」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 理由の文に、3 つの逃がし方と、標準の規則を読み込む指定がある」"
+      ]
+    },
+    "REQ-002-038": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の stopped()"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-14 止めたときの出力に、ファイルの名前の検出の逃がし方(.gitleaksignore の 1 行と、見本の名前)が、3 つの逃がし方のあとに出る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-1 標準エラーに、止めたフックの名前と、誤検出の逃がし方が決めた順に出る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 標準エラーに、止めたフックの名前と、3 つの逃がし方が出る」"
+      ]
+    },
+    "REQ-002-039": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の register()(git worktree list --porcelain の先頭から主の作業ツリーを得て、git config --file で書く)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-16 導入のスクリプトを引数なしで実行すると、マシンごとの設定の core.hooksPath が、主の作業ツリーの global-githooks の絶対パスになる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-16 git worktree で作った作業ツリーから実行しても、主の作業ツリーの場所が書かれる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-16 マシンごとの設定の差分は、core.hooksPath の 1 行と、その節の見出しだけである」",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-51。構築の段では未実施)"
+      ]
+    },
+    "REQ-002-040": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の register()(全体の設定から同じ値を読めたら、書かずに 0 を返す)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-16 もう一度実行しても、マシンごとの設定の core.hooksPath は 1 行のままで、終了コード 0 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-24 引数なしで登録し直すと、マシンごとの設定の core.hooksPath は 1 行である」"
+      ]
+    },
+    "REQ-002-041": {
+      "implemented_by": [
+        "global-githooks/ は、リポジトリの直下にある(config/ の下にない)",
+        "scripts/setup-global-hooks.sh が書く設定のファイルは、$local_config だけである"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-16 管理する config/git/.gitconfig に差分がなく、全体のフックのディレクトリは config/ の下にない」"
+      ]
+    },
+    "REQ-002-042": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の unregister()"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-24 --unregister を実行すると、マシンごとの設定から core.hooksPath が消え、終了コード 0 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-24 登録を外したあと、全体の設定の core.hooksPath を読むコマンドは終了コード 1 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-24 登録を外したあと、試験用の秘密の値を含むコミットは止まらない」",
+        "scripts/tests/test_global_hooks.sh の件「AC-24 登録がない状態でもう一度 --unregister を実行しても、何も変わらず、終了コード 0 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-5 導入のスクリプトを --unregister で 1 回実行すると、同じコミットが終了コード 0 で終わる」"
+      ]
+    },
+    "REQ-002-043": {
+      "implemented_by": [
+        "setup.sh の「>>> global-secret-hooks」の区画(./scripts/setup-global-hooks.sh を引数なしで実行する)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-16 setup.sh に、導入のスクリプトを引数なしで実行する行がある」"
+      ]
+    },
+    "REQ-002-044": {
+      "implemented_by": [
+        "README.md の「全体のフックとセッションのフック」の節(別の担当が書いた)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の AC-17 の件(4 件。節と語句の有無、案内するコマンド)"
+      ]
+    },
+    "REQ-002-045": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh",
+        "scripts/tests/test_global_hooks.sh と scripts/tests/fake-gitleaks.sh",
+        ".github/workflows/main.yml の ja-review-gate の job の 2 つの step(別の担当が書いた)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の AC-28 の件(3 件。ファイルと step の有無、最初の出力、検査の設定での検査)",
+        "受入の runner(acceptance/run.py)の AC-29(本物と代わりのスクリプトの照合。受入の段で実行する)"
+      ]
+    },
+    "REQ-002-046": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の「if ! gitleaks=$(find_gitleaks)」の区画(標準エラーに導入の方法を出力し、exit 1)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-5 gitleaks がどの場所にもないと、pre-commit は導入の方法を出力し、終了コード 1 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-5 gitleaks がどの場所にもないと、pre-push は導入の方法を出力し、終了コード 1 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-5 gitleaks がないとき、リポジトリ自身の pre-commit と pre-push は実行されない」"
+      ]
+    },
+    "REQ-002-047": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の find_gitleaks()(PATH になければ、GITLEAKS_FALLBACK_DIRS を順に見る)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-20 PATH に gitleaks の置き場がなくても、秘密の値を含まないコミットは通り、試験用の秘密の値を含むコミットは止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-20 既定の場所に gitleaks があるとき、出力に gitleaks の導入の方法の文がない」",
+        "適用の段で確かめる(acceptance/deploy.feature の AC-54。構築の段では未実施)"
+      ]
+    },
+    "REQ-002-048": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の、gitleaks の終了コードの扱い(0 でなければ、その終了コードで終える。出力は >&2 で残す)。時間切れの処理はない"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の AC-25 の件(4 件。読めない設定、TOML でない設定、時間のかかる検査)"
+      ]
+    },
+    "REQ-002-049": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の pre-commit と pre-push(検出があれば、repo_hook() を呼ぶ前に exit する)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-9 検出があるとき、コミットは止まり、リポジトリ自身の pre-commit は実行されない」",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 検出があるとき、リポジトリ自身の pre-push は実行されない」"
+      ]
+    },
+    "REQ-002-050": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook(pre-commit と素通しは exec する。pre-push は「exit $?」で終える)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-9 リポジトリ自身の pre-commit が終了コード 3 を返すと、全体のフックは終了コード 3 で終わり、コミットは止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-8 素通しのフック名 18 で、リポジトリ自身のフックが同じ引数と標準入力を受け取り、その終了コードで終わる」"
+      ]
+    },
+    "REQ-002-051": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の repo_hook()([ -f ] と [ -x ] の両方を満たすときだけ場所を返す)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-9 実行の権限がないリポジトリ自身の pre-commit は実行されず、コミットは終了コード 0 で終わる」"
+      ]
+    },
+    "REQ-002-052": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の repo_hook() の先頭(SECRET_GUARD_NO_CHAIN が 1 なら、何も返さない)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-10 全体のフックは SECRET_GUARD_NO_CHAIN が 1 の状態で呼ばれ、リポジトリ自身のフックを実行しない」",
+        "scripts/tests/test_global_hooks.sh の件「AC-10 pre-commit で、全体のフックの検査と、このリポジトリの .gitleaks.toml での検査が、1 回ずつ実行される」",
+        "scripts/tests/test_global_hooks.sh の件「AC-12 全体のフックは、SECRET_GUARD_NO_CHAIN が 1 の状態で、git が渡した引数と標準入力を受け取る」"
+      ]
+    },
+    "REQ-002-053": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の pre-push(範囲を作れる行がなければ、繰り返しの中で gitleaks を実行せず、rc が 0 のまま repo_hook() に進む)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-27 枝を削除する push は、gitleaks を実行せず、終了コード 0 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-27 枝を削除する push で、リポジトリ自身の pre-push は、git が渡した行と同じ標準入力を受け取る」"
+      ]
+    },
+    "REQ-002-054": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の pre-push の mktemp と trap(EXIT で消す。HUP・INT・TERM は exit に変える)。ほかに書くファイルはない"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の AC-26 の件(4 件。同時の実行と、途中の中断。本物の gitleaks が要る件である)"
+      ]
+    },
+    "REQ-002-055": {
+      "implemented_by": [
+        ".githooks/pre-commit と .githooks/pre-push の、全体のフックを呼ぶ条件(値が空でなく、同じ名前の実行できるファイルがあるときだけ呼ぶ)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-11 全体の設定に core.hooksPath がないとき、これまでの検査だけが実行され、コミットと push は終了コード 0 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-11 登録先に同じ名前の実行できるフックがないとき、これまでの検査だけが実行され、コミットと push は終了コード 0 で終わる」"
+      ]
+    },
+    "REQ-002-056": {
+      "implemented_by": [
+        ".githooks/pre-commit と .githooks/pre-push(set -euo pipefail のもとで、全体のフックを条件の外で実行する。pre-push では、AI のレビューより前にある)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-11 全体のフックが 0 でない終了コードを返すと、pre-commit と pre-push は 0 でない終了コードで終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-11 全体のフックが止めたとき、pre-push は AI のレビューを始めずに終わる」"
+      ]
+    },
+    "REQ-002-057": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の repo_hook()(SHIM_MARK の印を持つファイルを、リポジトリ自身のフックとして実行しない)",
+        "scripts/setup-global-hooks.sh の shim_body()(環境変数を読む行がない。常に全体のフックを呼ぶ)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-13 全体のフックは、呼び出すファイルをリポジトリ自身のフックとして実行せず、コミットの検査は 1 回だけ実行される」",
+        "scripts/tests/test_global_hooks.sh の件「AC-13 全体のフックは、呼び出すファイルをリポジトリ自身のフックとして実行せず、push の検査は 1 回だけ実行される」",
+        "scripts/tests/test_global_hooks.sh の件「AC-13 環境変数 SECRET_GUARD_CHAINED を export しても、全体のフックが実行するコミットの検査は省かれない」",
+        "scripts/tests/test_global_hooks.sh の件「AC-13 呼び出すファイルは、環境変数 SECRET_GUARD_CHAINED を読まない」",
+        "scripts/tests/test_global_hooks.sh の件「AC-12 環境変数 SECRET_GUARD_CHAINED を export しても、呼び出すファイルを置いたリポジトリで、試験用の秘密の値を含むコミットと push は止まる」"
+      ]
+    },
+    "REQ-002-058": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の shim_body()(全体の設定に値がない、または実行できるフックがなければ exit 0)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-24 登録を外したあと、呼び出すファイルを置いたリポジトリでも、コミットは終了コード 0 で終わる」"
+      ]
+    },
+    "REQ-002-059": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の install_shim()(SHIM_MARK のないファイルがあれば、場所を出力して 1 を返す。あるファイルが呼び出すファイルなら、変えない)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-13 置き先に別の pre-commit が既にあると、上書きせず、その場所を出力し、0 でない終了コードで終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-13 呼び出すファイルが既に置いてあるリポジトリでは、何も変わらず、終了コード 0 で終わる」"
+      ]
+    },
+    "REQ-002-060": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の install_shim()(作業ツリーでない、設定がない、自身の hooks を指していない、の 3 つの判定)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-13 設定が自身の .git/hooks を指していない場所と、リポジトリでない場所には、何も置かれず、理由が出力される」"
+      ]
+    },
+    "REQ-002-061": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の main()(hook() の例外を捕まえ、何も出力せず 0 を返す)と hook()"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-42 JSON でない入力」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-42 空の入力」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-42 コマンドの欄がない JSON」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-42 判定の途中で例外を起こす入力」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-42 差し替える前の判定の関数は、同じ入力を止める」"
+      ]
+    },
+    "REQ-002-062": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の tokenize()(引用符が閉じていなければ ValueError)と inspect()(ValueError なら何も足さない)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-42 引用符が閉じていないコマンド」"
+      ]
+    },
+    "REQ-002-063": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の segments() と check_words()(単純なコマンドごとに判定するため、後ろのパイプは結果を変えない)",
+        "config/claude/.claude/hooks/secret-guard.py の grep_files()(-v は、値を出力しない形に含めていない)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 行を除く条件を付けた grep -v」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 行を除く条件を 2 つ付けた grep -v」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 cat のあとに cut を続ける」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-35 cat のあとに grep -v と cut を続ける」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-39 printenv のあとに grep -v を続ける」"
+      ]
+    },
+    "REQ-002-064": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の is_sensitive()(引数の文字列だけを見る。変数の中身とディレクトリの中は見ない)",
+        "config/claude/.claude/hooks/secret-guard.py の is_sensitive_glob()(ふつうの名前にも当たる glob を通す)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-38 変数で渡した名前の表示」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-38 繰り返しの中の、変数で渡した名前の表示」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-38 ディレクトリを再帰で読む grep(現在の場所)」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-38 ディレクトリを再帰で読む rg」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-38 どの名前にも当たる glob の cat(*)」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-38 どの名前にも当たる glob の grep(src/*)」"
+      ]
+    },
+    "REQ-002-065": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の inspect()・check_words()・strip_prefix()・check_git()(包んだ形でも、同じ判定の関数に渡す)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-32 bash -c の文字列の中」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-32 環境変数の代入のあと」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-32 git -C のあと」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-32 && でつないだ 2 つ目」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-32 bash -c の中の -c core.hooksPath=」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-32 && でつないだ git config の削除」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-32 二重引用符の中のコマンド置換の中」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-32 二重引用符の中のバッククォートの中」"
+      ]
+    },
+    "REQ-002-066": {
+      "implemented_by": [
+        "config/claude/.claude/hooks/secret-guard.py の cmd_names()(OSError のとき、標準エラーに場所と理由を出力し、1 を返す)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-41 ないファイルでは、標準エラーに名前と理由が出て、0 でない終了コードで終わる」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-41 読めないファイルでは、標準エラーに名前と理由が出て、0 でない終了コードで終わる」"
+      ]
+    },
+    "REQ-002-067": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の register() の先頭(find_gitleaks が失敗したら、導入の方法を出力して 1 を返す)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-19 gitleaks がないマシンでは、マシンごとの設定を変えず、導入の方法を出力し、終了コード 1 で終わる」"
+      ]
+    },
+    "REQ-002-068": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の register()(全体の設定かマシンごとの設定に別の値があれば、書かずに 1 を返す)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-18 別の core.hooksPath が既にあると、値を変えず、その値と --unregister の手順を出力し、終了コード 1 で終わる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-18 出力された手順のとおりに --unregister を実行し、引数なしで実行し直すと、登録される」"
+      ]
+    },
+    "REQ-002-069": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の register()(書いたあとに global_hooks_path() で読み直し、違えば理由を出力して 1 を返す)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-18 全体の設定がマシンごとの設定を include していないと、登録が有効でないことと理由を出力し、終了コード 1 で終わる」"
+      ]
+    },
+    "REQ-002-070": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の末尾の case の「*)」の分岐(usage を出力し、exit 2)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-18 定義していない引数では、設定を変えず、使い方を出力し、0 でない終了コードで終わる」"
+      ]
+    },
+    "REQ-002-071": {
+      "implemented_by": [
+        "setup.sh の「>>> global-secret-hooks」の区画(if ! で受け、警告を出力して続ける)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-19 導入のスクリプトが 0 でない終了コードを返すと、setup.sh は警告を出力し、そのあとの処理を続ける」"
+      ]
+    },
+    "REQ-002-072": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の、設定を選ぶ箇所(.gitleaks.toml に useDefault = true の行がなければ、標準エラーに警告を出力する。終了コードは変えない)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-15 標準の規則を読み込む指定のない .gitleaks.toml では、標準エラーに、標準の規則が使われないことと、足す指定が出る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-15 警告だけを理由に、コミットを止めない」",
+        "scripts/tests/test_global_hooks.sh の件「AC-15 標準の規則を読み込む指定を持つ .gitleaks.toml では、警告は出ない」"
+      ]
+    },
+    "REQ-002-073": {
+      "implemented_by": [
+        "global-githooks/secret-guard-hook の stopped()(逃がし方の順と、useDefault の指定)",
+        "config/claude/.claude/hooks/secret-guard.py の bypass_message()(同じ順と指定)",
+        "README.md の「検査が止めたとき」の項(別の担当が書いた)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-1 標準エラーに、止めたフックの名前と、誤検出の逃がし方が決めた順に出る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-1 .gitleaks.toml を新しく作る方法に、標準の規則を読み込む指定が添えてある」",
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の件「AC-30 逃がし方が、行の末尾の印、.gitleaksignore、allowlist の順にある」",
+        "scripts/tests/test_global_hooks.sh の件「AC-17 README の節に、誤検出の逃がし方が決めた順に書いてあり、標準の規則を読み込む指定が添えてある」",
+        "scripts/tests/test_global_hooks.sh の件「AC-17 README の節に、検出が実際の値だったときの手順が書いてある」",
+        "scripts/tests/test_global_hooks.sh の件「AC-17 README の節に、ファイルの名前の検出の逃がし方が書いてある」",
+        "scripts/tests/test_global_hooks.sh の件「AC-17 README の節に、通常使う clone で導入のスクリプトを実行する理由が書いてある」"
+      ]
+    },
+    "REQ-002-074": {
+      "implemented_by": [
+        "scripts/setup-global-hooks.sh の status()(登録先に pre-commit か pre-push がなければ、標準エラーに出力し、1 を返す)"
+      ],
+      "verified_by": [
+        "scripts/tests/test_global_hooks.sh の件「AC-22 登録先に全体のフックの pre-commit か pre-push がないと、検査が実行されない状態であることを出力し、0 でない終了コードで終わる」"
+      ]
+    },
+    "REQ-002-075": {
+      "implemented_by": [
+        "config/claude/.claude/settings.json の登録のコマンド(ファイルがあるときだけ python3 で実行する if の形)"
+      ],
+      "verified_by": [
+        "config/claude/.claude/hooks/tests/test_secret_guard.sh の AC-43 の件(3 件。登録のコマンドを settings.json から取り出して実行する)"
+      ]
+    }
+  }
+}

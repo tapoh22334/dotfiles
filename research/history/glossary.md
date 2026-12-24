@@ -16,6 +16,7 @@
 | JST | 日本標準時 | graphql-limit-misread |
 | URL | Web の資源の所在を表す文字列。GitHub は文中の URL を空白までリンクにする | github-body-link-format |
 | NOT | apply.sh の出力「NOT on project board」の一部。ボードに載っていないという判定 | org-board-false-negative |
+| QS | 品質シナリオ。品質の目標を、刺激・環境・応答・応答の測定の形で書き、満たしたかを測って判定できるようにしたもの。番号は QS-002-001 の形で、value/002-global-secret-hooks/nfr.md にある | secret-hooks-quality-goals-order |
 
 ## 作業の途中で付けた呼び名
 
