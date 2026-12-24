@@ -3,6 +3,7 @@ id: ja-review-skill
 kind: artifact
 artifact: tool
 title: "ja-review(日本語の文章を検査するスキル)"
+themes: [text-review]
 activity: implementation
 status: active
 date: 2026-12-23

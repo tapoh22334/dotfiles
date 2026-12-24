@@ -3,6 +3,7 @@ id: brief-skill
 kind: artifact
 artifact: tool
 title: "brief(作業の現状を確かめるスキル)"
+themes: [work-status-reading]
 activity: implementation
 status: active
 date: 2026-12-23

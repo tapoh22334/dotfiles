@@ -3,6 +3,7 @@ id: session-map-skill
 kind: artifact
 artifact: tool
 title: "session-map(セッションの中の作業を木で読むスキル)"
+themes: [work-status-reading]
 activity: implementation
 status: active
 date: 2026-12-23
