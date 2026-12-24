@@ -1,0 +1,847 @@
+{
+  "run": "2026-12-24T23:34:11",
+  "runner": "002-global-secret-hooks/acceptance/run.py",
+  "scenarios": [
+    {
+      "name": "AC-50 (適用の段で確かめる)全体のフックを有効にする前に、止まる作業ツリーの扱いが決まっている",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-001"
+      ],
+      "userflow": "UF-002-014",
+      "quality": [
+        "QS-002-004"
+      ],
+      "source": "deploy",
+      "cases": 3,
+      "note": ""
+    },
+    {
+      "name": "AC-51 (適用の段で確かめる)作業用のサーバーに、全体のフックが登録してある",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-039"
+      ],
+      "userflow": "UF-002-014",
+      "quality": [
+        "QS-002-011"
+      ],
+      "source": "deploy",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-52 (適用の段で確かめる)作業用のサーバーで新しく clone したリポジトリで、試験用の秘密の値を含むコミットが、設定なしで止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-001"
+      ],
+      "userflow": "UF-002-001",
+      "quality": [],
+      "source": "deploy",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-53 (適用の段で確かめる)登録の直後に、秘密の値を含まない操作が、どの作業ツリーでも止まらない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-001"
+      ],
+      "userflow": "UF-002-002",
+      "quality": [
+        "QS-002-005"
+      ],
+      "source": "deploy",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-54 (適用の段で確かめる)セッションのシェル以外の実行環境からのコミットでも、検査が実行される",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-047"
+      ],
+      "userflow": "UF-002-017",
+      "quality": [
+        "QS-002-006"
+      ],
+      "source": "deploy",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-55 (適用の段で確かめる)独自のフックを持つリポジトリで、これまでのフックと全体の検査の両方が実行される",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-007"
+      ],
+      "userflow": "UF-002-004",
+      "quality": [],
+      "source": "deploy",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-56 (適用の段で確かめる)設定が自身の .git/hooks を指すリポジトリに呼び出すファイルを置くと、試験用の秘密の値を含むコミットが止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-016"
+      ],
+      "userflow": "UF-002-006",
+      "quality": [],
+      "source": "deploy",
+      "cases": 3,
+      "note": ""
+    },
+    {
+      "name": "AC-57 (適用の段で確かめる)全体の検査から外れている作業ツリーの数が分かる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-018"
+      ],
+      "userflow": "UF-002-018",
+      "quality": [
+        "QS-002-005"
+      ],
+      "source": "deploy",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-58 (適用の段で確かめる)取り込みの直後に、登録の項が指す場所でセッションのフックが動く",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-027"
+      ],
+      "userflow": "UF-002-016",
+      "quality": [
+        "QS-002-008"
+      ],
+      "source": "deploy",
+      "cases": 1,
+      "note": ""
+    },
+    {
+      "name": "AC-59 (適用の段で確かめる)実際のセッションが --no-verify を付けたコミットを実行しようとすると、フックが止める",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-022"
+      ],
+      "userflow": "UF-002-008",
+      "quality": [],
+      "source": "deploy",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-60 (適用の段で確かめる)実際のセッションが見本の設定のファイルを表示しようとすると、フックが止め、名前だけを読む方法で名前が読める",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-028",
+        "REQ-002-033"
+      ],
+      "userflow": "UF-002-010",
+      "quality": [],
+      "source": "deploy",
+      "cases": 3,
+      "note": ""
+    },
+    {
+      "name": "AC-1 新しく clone したリポジトリで、試験用の秘密の値を含むコミットが、設定なしで止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-001",
+        "REQ-002-002",
+        "REQ-002-004",
+        "REQ-002-011",
+        "REQ-002-012",
+        "REQ-002-038",
+        "REQ-002-073"
+      ],
+      "userflow": "UF-002-001",
+      "quality": [
+        "QS-002-001"
+      ],
+      "source": "global",
+      "cases": 7,
+      "note": ""
+    },
+    {
+      "name": "AC-2 値を含むファイルをステージから外すと、同じリポジトリでコミットができる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-001",
+        "REQ-002-003"
+      ],
+      "userflow": "UF-002-001",
+      "quality": [],
+      "source": "global",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-3 全体の検査の設定は、秘密を入れる慣習の名前を検出し、見本と公開鍵の名前を検出しない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-012"
+      ],
+      "userflow": "UF-002-001",
+      "quality": [],
+      "source": "global",
+      "cases": 3,
+      "note": ""
+    },
+    {
+      "name": "AC-4 秘密の値を含まない変更は、コミットも push も、これまでと同じ手順で終わる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-001",
+        "REQ-002-003",
+        "REQ-002-005",
+        "REQ-002-009"
+      ],
+      "userflow": "UF-002-002",
+      "quality": [],
+      "source": "global",
+      "cases": 12,
+      "note": ""
+    },
+    {
+      "name": "AC-5 gitleaks がどの場所にもないと、コミットと push は導入の方法を出力して止まり、検査の対象でないフックは止まらない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-009",
+        "REQ-002-042",
+        "REQ-002-046"
+      ],
+      "userflow": "UF-002-002",
+      "quality": [
+        "QS-002-010"
+      ],
+      "source": "global",
+      "cases": 6,
+      "note": ""
+    },
+    {
+      "name": "AC-6 検査を通らずに作られたコミットが、新しい枝の最初の push で止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-004",
+        "REQ-002-005",
+        "REQ-002-038",
+        "REQ-002-049",
+        "REQ-002-073"
+      ],
+      "userflow": "UF-002-003",
+      "quality": [],
+      "source": "global",
+      "cases": 14,
+      "note": ""
+    },
+    {
+      "name": "AC-7 リポジトリ自身のフックがあるリポジトリで、全体の検査とこれまでのフックの両方が実行される",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-007",
+        "REQ-002-008",
+        "REQ-002-009"
+      ],
+      "userflow": "UF-002-004",
+      "quality": [],
+      "source": "global",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-8 検査の対象でないフック名は、検査をせずに、リポジトリ自身のフックをそのまま実行する",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-009",
+        "REQ-002-010"
+      ],
+      "userflow": "UF-002-004",
+      "quality": [],
+      "source": "global",
+      "cases": 3,
+      "note": ""
+    },
+    {
+      "name": "AC-9 検出があるとき・リポジトリ自身のフックが失敗したとき・実行できないときの終わり方が決まっている",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-049",
+        "REQ-002-050",
+        "REQ-002-051"
+      ],
+      "userflow": "UF-002-004",
+      "quality": [],
+      "source": "global",
+      "cases": 3,
+      "note": ""
+    },
+    {
+      "name": "AC-10 このリポジトリの .githooks から、全体の検査とこれまでの検査が 1 回ずつ実行される",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-015",
+        "REQ-002-052"
+      ],
+      "userflow": "UF-002-005",
+      "quality": [],
+      "source": "global",
+      "cases": 5,
+      "note": ""
+    },
+    {
+      "name": "AC-11 全体のフックがないマシンではこれまでの検査だけが実行され、全体のフックが止めたときは AI のレビューを始めない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-055",
+        "REQ-002-056"
+      ],
+      "userflow": "UF-002-005",
+      "quality": [],
+      "source": "global",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-12 設定が自身の .git/hooks を指すリポジトリに呼び出すファイルを置くと、試験用の秘密の値を含むコミットが止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-016",
+        "REQ-002-017",
+        "REQ-002-020"
+      ],
+      "userflow": "UF-002-006",
+      "quality": [],
+      "source": "global",
+      "cases": 6,
+      "note": ""
+    },
+    {
+      "name": "AC-13 呼び出すファイルを置けない場所には何も置かず、理由を出力する",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-057",
+        "REQ-002-059",
+        "REQ-002-060"
+      ],
+      "userflow": "UF-002-006",
+      "quality": [],
+      "source": "global",
+      "cases": 7,
+      "note": ""
+    },
+    {
+      "name": "AC-14 誤検出で止まった差分は、3 つの逃がし方のどれでも、検査を省かずにコミットできる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-002",
+        "REQ-002-011",
+        "REQ-002-013"
+      ],
+      "userflow": "UF-002-007",
+      "quality": [],
+      "source": "global",
+      "cases": 11,
+      "note": ""
+    },
+    {
+      "name": "AC-15 標準の規則を読み込む指定のない .gitleaks.toml では、検査の前に警告が出力される",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-072"
+      ],
+      "userflow": "UF-002-007",
+      "quality": [],
+      "source": "global",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-16 導入のスクリプトを 1 回実行すると、既存のリポジトリでも検査が実行される",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-001",
+        "REQ-002-014",
+        "REQ-002-039",
+        "REQ-002-040",
+        "REQ-002-041",
+        "REQ-002-043"
+      ],
+      "userflow": "UF-002-014",
+      "quality": [
+        "QS-002-011"
+      ],
+      "source": "global",
+      "cases": 7,
+      "note": ""
+    },
+    {
+      "name": "AC-17 README の節に、導入・適用・逃がし方・戻し方・残るリスクが書いてある",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-044",
+        "REQ-002-073"
+      ],
+      "userflow": "UF-002-014",
+      "quality": [],
+      "source": "global",
+      "cases": 6,
+      "note": ""
+    },
+    {
+      "name": "AC-18 導入に失敗したときは、既にある設定を変えず、原因と手順を出力する",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-042",
+        "REQ-002-068",
+        "REQ-002-069",
+        "REQ-002-070"
+      ],
+      "userflow": "UF-002-015",
+      "quality": [],
+      "source": "global",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-19 gitleaks がないマシンでは登録せず、setup.sh は警告を出力して残りを続ける",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-043",
+        "REQ-002-067",
+        "REQ-002-071"
+      ],
+      "userflow": "UF-002-016",
+      "quality": [],
+      "source": "global",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-20 PATH に gitleaks の置き場がない実行環境でも、検査が実行される",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-014",
+        "REQ-002-047"
+      ],
+      "userflow": "UF-002-017",
+      "quality": [
+        "QS-002-006"
+      ],
+      "source": "global",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-21 どの作業ツリーが全体のフックを呼んでいるかが、作業ツリーごとに 1 行で分かる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-018",
+        "REQ-002-019"
+      ],
+      "userflow": "UF-002-018",
+      "quality": [],
+      "source": "global",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-22 全体の登録がないときと、登録先にフックがないときは、検査が実行されない状態であることが分かる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-018",
+        "REQ-002-074"
+      ],
+      "userflow": "UF-002-018",
+      "quality": [],
+      "source": "global",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-23 導入のスクリプトは、指定されたもののほかを変えない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-020"
+      ],
+      "userflow": "UF-002-018",
+      "quality": [
+        "QS-002-013"
+      ],
+      "source": "global",
+      "cases": 3,
+      "note": ""
+    },
+    {
+      "name": "AC-24 登録を外すと、どのリポジトリでもコミットが導入の前と同じように動く",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-042",
+        "REQ-002-058"
+      ],
+      "userflow": "UF-002-019",
+      "quality": [
+        "QS-002-011"
+      ],
+      "source": "global",
+      "cases": 6,
+      "note": ""
+    },
+    {
+      "name": "AC-25 検査を実行できなかったコミットは、通らずに止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-011",
+        "REQ-002-048"
+      ],
+      "userflow": "UF-002-021",
+      "quality": [],
+      "source": "global",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-26 同時に実行したコミットと push は、互いの検査を変えず、一時ファイルを残さない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-054"
+      ],
+      "userflow": "UF-002-022",
+      "quality": [
+        "QS-002-009"
+      ],
+      "source": "global",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-27 枝を削除する push は、検査なしで終わる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-006",
+        "REQ-002-007",
+        "REQ-002-008",
+        "REQ-002-053"
+      ],
+      "userflow": "UF-002-023",
+      "quality": [],
+      "source": "global",
+      "cases": 3,
+      "note": ""
+    },
+    {
+      "name": "AC-28 2 つの回帰テストがあり、CI の job が両方を実行する",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-045"
+      ],
+      "userflow": "UF-002-024",
+      "quality": [],
+      "source": "global",
+      "cases": 3,
+      "note": ""
+    },
+    {
+      "name": "AC-29 代わりのスクリプトと本物の gitleaks で、両方が実行する件の結果が同じである",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-045"
+      ],
+      "userflow": "UF-002-024",
+      "quality": [],
+      "source": "runner",
+      "cases": 124,
+      "note": ""
+    },
+    {
+      "name": "AC-44 直近のセッションが実行した Bash のコマンドのうち、止めるべきでないものを、セッションのフックが 1 件も止めない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-026",
+        "REQ-002-031",
+        "REQ-002-064"
+      ],
+      "userflow": "UF-002-009",
+      "quality": [
+        "QS-002-003"
+      ],
+      "source": "measure",
+      "cases": 3,
+      "note": ""
+    },
+    {
+      "name": "AC-45 コミットごとの検査で待つ時間が、決めた範囲に収まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-002"
+      ],
+      "userflow": "UF-002-002",
+      "quality": [
+        "QS-002-014"
+      ],
+      "source": "measure",
+      "cases": 8,
+      "note": ""
+    },
+    {
+      "name": "AC-46 push の検査で待つ時間が、決めた範囲に収まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-005"
+      ],
+      "userflow": "UF-002-002",
+      "quality": [
+        "QS-002-015"
+      ],
+      "source": "measure",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-47 検査の対象でないフックは、コミットや checkout を待たせない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-009"
+      ],
+      "userflow": "UF-002-002",
+      "quality": [
+        "QS-002-016"
+      ],
+      "source": "measure",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-48 セッションのフックは、Bash の呼び出しを待たせない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-027"
+      ],
+      "userflow": "UF-002-009",
+      "quality": [
+        "QS-002-017"
+      ],
+      "source": "measure",
+      "cases": 4,
+      "note": ""
+    },
+    {
+      "name": "AC-49 登録を外す操作は、5 秒以内に終わる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-042"
+      ],
+      "userflow": "UF-002-019",
+      "quality": [
+        "QS-002-011"
+      ],
+      "source": "measure",
+      "cases": 1,
+      "note": ""
+    },
+    {
+      "name": "AC-30 --no-verify か -n を付けたコミットと、--no-verify を付けた push を止め、省かずに進む方法を示す",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-022",
+        "REQ-002-023",
+        "REQ-002-037",
+        "REQ-002-073"
+      ],
+      "userflow": "UF-002-008",
+      "quality": [],
+      "source": "session",
+      "cases": 22,
+      "note": ""
+    },
+    {
+      "name": "AC-31 core.hooksPath を上書きするコミットと、検査を無効にする git config を止める",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-024",
+        "REQ-002-025"
+      ],
+      "userflow": "UF-002-008",
+      "quality": [],
+      "source": "session",
+      "cases": 49,
+      "note": ""
+    },
+    {
+      "name": "AC-32 検査を省く指定は、包んだ形で書いても止まる",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-021",
+        "REQ-002-065"
+      ],
+      "userflow": "UF-002-008",
+      "quality": [],
+      "source": "session",
+      "cases": 43,
+      "note": ""
+    },
+    {
+      "name": "AC-33 検査を省かない git の操作と、フックの登録は止められない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-026",
+        "REQ-002-027"
+      ],
+      "userflow": "UF-002-009",
+      "quality": [],
+      "source": "session",
+      "cases": 66,
+      "note": ""
+    },
+    {
+      "name": "AC-34 settings.json に、セッションのフックが、これまでのフックと並べて登録してある",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-027"
+      ],
+      "userflow": "UF-002-009",
+      "quality": [
+        "QS-002-012"
+      ],
+      "source": "session",
+      "cases": 7,
+      "note": ""
+    },
+    {
+      "name": "AC-35 秘密を入れる慣習の名前のファイルを表示するコマンドを止め、名前だけを読む方法を示す",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-021",
+        "REQ-002-028",
+        "REQ-002-036",
+        "REQ-002-063"
+      ],
+      "userflow": "UF-002-010",
+      "quality": [],
+      "source": "session",
+      "cases": 80,
+      "note": ""
+    },
+    {
+      "name": "AC-36 止めたときに示されたコマンドを実行すると、値を出力せずに、変数の名前だけが読める",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-031",
+        "REQ-002-033",
+        "REQ-002-035"
+      ],
+      "userflow": "UF-002-010",
+      "quality": [
+        "QS-002-001"
+      ],
+      "source": "session",
+      "cases": 9,
+      "note": ""
+    },
+    {
+      "name": "AC-37 セッションのフックと全体の検査の設定は、同じ名前を、秘密を入れる慣習の名前と判定する",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-032"
+      ],
+      "userflow": "UF-002-010",
+      "quality": [],
+      "source": "session",
+      "cases": 5,
+      "note": ""
+    },
+    {
+      "name": "AC-38 値を表示しない操作と、見本のファイルの表示は止められない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-026",
+        "REQ-002-031",
+        "REQ-002-064"
+      ],
+      "userflow": "UF-002-011",
+      "quality": [],
+      "source": "session",
+      "cases": 125,
+      "note": ""
+    },
+    {
+      "name": "AC-39 git の履歴と環境変数の一覧から値を表示するコマンドを止める",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-029",
+        "REQ-002-030",
+        "REQ-002-036"
+      ],
+      "userflow": "UF-002-012",
+      "quality": [],
+      "source": "session",
+      "cases": 64,
+      "note": ""
+    },
+    {
+      "name": "AC-40 ファイルを指定しない names は、環境変数の名前だけを出力する",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-034",
+        "REQ-002-035"
+      ],
+      "userflow": "UF-002-012",
+      "quality": [
+        "QS-002-001"
+      ],
+      "source": "session",
+      "cases": 2,
+      "note": ""
+    },
+    {
+      "name": "AC-41 名前を読むファイルがない・読めない・形式が分からないときも、値は出力されない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-033",
+        "REQ-002-035",
+        "REQ-002-066"
+      ],
+      "userflow": "UF-002-013",
+      "quality": [
+        "QS-002-001"
+      ],
+      "source": "session",
+      "cases": 5,
+      "note": ""
+    },
+    {
+      "name": "AC-42 セッションのフックが失敗しても、Bash のコマンドは止まらない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-061",
+        "REQ-002-062"
+      ],
+      "userflow": "UF-002-020",
+      "quality": [
+        "QS-002-007"
+      ],
+      "source": "session",
+      "cases": 8,
+      "note": ""
+    },
+    {
+      "name": "AC-43 登録だけが届き、スクリプトがない場所でも、Bash のコマンドは止まらない",
+      "status": "pass",
+      "requirements": [
+        "REQ-002-075"
+      ],
+      "userflow": "UF-002-020",
+      "quality": [
+        "QS-002-008"
+      ],
+      "source": "session",
+      "cases": 3,
+      "note": ""
+    }
+  ],
+  "cases_without_scenario": []
+}
