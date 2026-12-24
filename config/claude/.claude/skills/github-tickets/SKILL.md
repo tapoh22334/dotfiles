@@ -302,7 +302,7 @@ Confirm with the user only when the tree contains a new Epic (a decision to inve
 
 ### 3. Write a manifest, then apply it
 
-Write the approved tree as a YAML manifest and hand it to `scripts/apply.sh`. This holds for a single issue too — a one-node `tasks:` manifest. Do not issue `gh issue create` by hand: it skips the type label, the board, and verify.
+Write the checked tree as a YAML manifest and hand it to `scripts/apply.sh`. This holds for a single issue too — a one-node `tasks:` manifest. Do not issue `gh issue create` by hand: it skips the type label, the board, and verify.
 
 Before `apply.sh`, run the `ja-review` skill on the manifest's Japanese titles and bodies, and fix the manifest to reflect its findings. Once the findings are reflected, run `python3 ~/.claude/hooks/ja-review-gate.py stamp <manifest>` as its own command, and only then run `apply.sh`. The rule itself lives in `~/.claude/CLAUDE.md`; it is repeated here because a run that follows only these steps reaches `apply.sh` without it. craft-lab#425 was filed that way, and its title carried wording the later PR review had to correct.
 
