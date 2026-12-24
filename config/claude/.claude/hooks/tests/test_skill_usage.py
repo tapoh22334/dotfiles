@@ -798,7 +798,9 @@ class SettingsTest(Base):
     def test_existing_hooks_are_kept(self):
         cfg = json.loads(SETTINGS.read_text(encoding="utf-8"))["hooks"]
         self.assertEqual(cfg["PreToolUse"], [{"matcher": "Bash", "hooks": [
-            {"type": "command", "command": "python3 $HOME/.claude/hooks/ja-review-gate.py", "timeout": 10}]}])
+            {"type": "command", "command": "python3 $HOME/.claude/hooks/ja-review-gate.py", "timeout": 10},
+            {"type": "command", "timeout": 10, "command":
+             'if [ -f "$HOME/.claude/hooks/secret-guard.py" ]; then python3 "$HOME/.claude/hooks/secret-guard.py"; fi'}]}])
         self.assertEqual(cfg["SessionEnd"], [{"matcher": "", "hooks": [
             {"type": "command", "command": "$HOME/.claude/hooks/archive-transcripts.sh", "timeout": 10}]}])
         self.assertEqual(len(cfg["Notification"]), 1)

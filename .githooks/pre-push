@@ -6,6 +6,22 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
+# 標準入力(push する範囲の行)は、全体のフックと下の検査の両方が読むため、一時ファイルに取る。
+input=$(mktemp)
+patch=$(mktemp)
+trap 'rm -f "$input" "$patch"' EXIT
+cat >"$input"
+
+# 全体のフック(global-githooks/)が登録してあれば、先に実行する(AI のレビューより前である)。
+# このリポジトリは core.hooksPath を .githooks にしているため、全体の core.hooksPath が使われない。
+# SECRET_GUARD_NO_CHAIN=1 は、全体のフックに、リポジトリ自身のフック(.git/hooks)を実行させない指定である。
+# 全体のフックがないマシンでは、下の検査だけを実行する。
+global_hooks=$(git config --global --includes --type=path --get core.hooksPath 2>/dev/null || true)
+if [ -n "$global_hooks" ] && [ -f "$global_hooks/pre-push" ] && [ -x "$global_hooks/pre-push" ] &&
+  [ ! "$global_hooks/pre-push" -ef "$0" ]; then
+  SECRET_GUARD_NO_CHAIN=1 "$global_hooks/pre-push" "$@" <"$input"
+fi
+
 zero=0000000000000000000000000000000000000000
 ranges=()
 while read -r _local_ref local_sha _remote_ref remote_sha; do
@@ -15,7 +31,7 @@ while read -r _local_ref local_sha _remote_ref remote_sha; do
   else
     ranges+=("$remote_sha..$local_sha")
   fi
-done
+done <"$input"
 [ ${#ranges[@]} -eq 0 ] && exit 0
 
 if ! command -v gitleaks >/dev/null 2>&1; then
@@ -23,8 +39,6 @@ if ! command -v gitleaks >/dev/null 2>&1; then
   exit 1
 fi
 
-patch=$(mktemp)
-trap 'rm -f "$patch"' EXIT
 for range in "${ranges[@]}"; do
   gitleaks git --log-opts="$range" --redact --no-banner --config .gitleaks.toml .
   # 途中のコミットで足して消したものも公開されるため、最終差分ではなく各コミットを見る

@@ -12,6 +12,12 @@ config/git/.gitconfig.local
 config/claude/.claude/skills/**/.cache.json
 config/claude/.claude/skills/**/__pycache__/
 config/claude/.claude/skills/**/*.pyc
+config/claude/.claude/hooks/__pycache__/
+
+# 受入の測定が、セッションの記録から作る一覧。件数だけを結果に残し、一覧は公開しない
+value/002-global-secret-hooks/acceptance/results/*/evidence/measure-stopped.tsv
+value/002-global-secret-hooks/acceptance/results/*/evidence/measure-false-stop.json
+value/002-global-secret-hooks/acceptance/measure-classified.tsv
 config/claude/.claude/skills/*-workspace/
 
 # 秘密を入れる慣習のファイル。追跡すべきテンプレートは *.example にする。
