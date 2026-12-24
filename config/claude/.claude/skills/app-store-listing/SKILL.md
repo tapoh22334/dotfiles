@@ -203,3 +203,10 @@ issues, or commits — write only the format.
 - [ ] Support URL and privacy policy URL return 200 on the live site
 - [ ] Media zip on the Release, all required slots filled
 - [ ] Deferred items (DSA, Mac, keyword revision) are issues, not memory
+
+### After submission
+
+Once the version is submitted for review, tag the commit that build was made
+from with an annotated `vX.Y.Z` tag (Semantic Versioning). The rule is in
+`~/.claude/CLAUDE.md` under「リリースした版にはタグを打つ」; before pushing the
+tag, check whether a workflow starts on tags.
