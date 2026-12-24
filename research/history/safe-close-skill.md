@@ -3,6 +3,7 @@ id: safe-close-skill
 kind: artifact
 artifact: tool
 title: "safe-close(セッションを閉じるスキル)"
+themes: [work-start-to-close]
 activity: implementation
 status: active
 date: 2026-12-23

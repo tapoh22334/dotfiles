@@ -1,6 +1,7 @@
 ---
 id: org-board-false-negative
-kind: result
+kind: proposition
+form: result
 title: Organization の Issue をユーザーの Project に載せると、Issue の側の projectItems は空を返す
 parent: why-apply-misreports
 status: confirmed

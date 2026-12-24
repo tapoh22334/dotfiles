@@ -3,6 +3,7 @@ id: skill-improver-skill
 kind: artifact
 artifact: tool
 title: "skill-improver(守られなかった指示を直すスキル)"
+themes: [failure-and-instruction-repair]
 activity: implementation
 status: active
 date: 2026-12-23

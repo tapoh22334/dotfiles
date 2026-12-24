@@ -1,6 +1,7 @@
 ---
 id: graphql-limit-misread
-kind: result
+kind: proposition
+form: result
 title: GraphQL の上限の間、apply.sh は上限を番号の誤りや到達できない Project として表示した
 parent: why-apply-misreports
 status: confirmed

@@ -4,6 +4,7 @@ kind: question
 form: goal
 means_for: 002-global-secret-hooks
 activity: implementation
+themes: [secret-check-hooks]
 title: "全体のフックとセッションのフックが、作業用のサーバーの全リポジトリで動いている"
 status: active
 date: 2026-12-24

@@ -3,6 +3,7 @@ id: five-whys-skill
 kind: artifact
 artifact: tool
 title: "five-whys-root-fix(失敗の根本原因を直すスキル)"
+themes: [failure-and-instruction-repair]
 activity: implementation
 status: active
 date: 2026-12-23

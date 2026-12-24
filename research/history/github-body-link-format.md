@@ -7,8 +7,10 @@ decided_by: requester
 commitment: tentative
 reversibility: easy
 title: "GitHub に書く本文では番号の URL を [#16](URL) の形にし、表示が乱れる形をフックで止める"
+themes: [text-review]
 date: 2026-12-17
 sources: ["https://github.com/tapoh22334/dotfiles/issues/179", "https://github.com/tapoh22334/dotfiles/pull/180", "https://github.com/teasimulation/business/issues/108"]
+based_on: [ja-review-gate-hook]
 ---
 
 CLAUDE.md の決まりどおりに `#16(URL)を` と書くと、GitHub は次の空白までをリンクにし、後ろの日本語もリンクになった(business#108)。
