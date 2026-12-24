@@ -12,6 +12,7 @@ config/git/.gitconfig.local
 config/claude/.claude/skills/**/.cache.json
 config/claude/.claude/skills/**/__pycache__/
 config/claude/.claude/skills/**/*.pyc
+config/claude/.claude/hooks/__pycache__/
 config/claude/.claude/skills/*-workspace/
 
 # 秘密を入れる慣習のファイル。追跡すべきテンプレートは *.example にする。
