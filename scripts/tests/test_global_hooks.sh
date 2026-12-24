@@ -11,7 +11,9 @@
 #   SECRET_HOOKS_TEST_FORCE_FAKE=1    本物の gitleaks があっても、代わりのスクリプトを使う(CI と同じ条件を再現する)
 # 本物の gitleaks が要る件は、代わりのスクリプトのときに skip と出力し、実行しない。
 # shellcheck disable=SC2030,SC2031  # PATH は、件ごとに、かっこの中か 1 つのコマンドだけで変える
-set -uo pipefail
+# shellcheck disable=SC2319  # 条件([ … ] と &&)の結果を、次の行の verdict に $? で渡す書き方を、全体で使う
+# pipefail は付けない。「コマンド | grep -q」の結果を、grep の結果だけで判定するためである
+set -u
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
@@ -174,7 +176,7 @@ exit ${2:-0}
 EOF
   chmod +x "$1"
 }
-rec_reset() { rm -f "$REC"/*; }
+rec_reset() { rm -f "${REC:?}"/*; }
 rec_n() { if [ -f "$REC/$1.log" ]; then grep -c '^run' "$REC/$1.log" || true; else echo 0; fi; }
 
 # 全体のフックを包み、呼ばれたときの環境変数・引数・標準入力を記録する
