@@ -3,6 +3,7 @@ id: 002-global-secret-hooks
 kind: question
 form: goal
 activity: strategy
+themes: [secrets-stopped-before-commit]
 title: "どのリポジトリでも、秘密の値を含むコミットがコミットの前に止まる"
 status: active
 date: 2026-12-24

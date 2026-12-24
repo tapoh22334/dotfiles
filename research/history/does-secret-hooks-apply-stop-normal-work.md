@@ -2,7 +2,6 @@
 id: does-secret-hooks-apply-stop-normal-work
 kind: question
 parent: 002-global-secret-hooks-build
-activity: implementation
 title: "全体のフックとセッションのフックを作業用のサーバーに適用すると、秘密の値を含まない作業が止まるか"
 status: answered
 date: 2026-12-24
