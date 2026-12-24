@@ -158,7 +158,7 @@ If neither holds, do not hand it over:
 - **The outcome is already settled** (already published, replaced by a later decision):
   decide it yourself, write why in a comment, and close the issue.
 - **It is a detail** (a value, a layout, a wording, a variant: anything below the upstream
-  fork that `~/.claude/CLAUDE.md` describes under「利用者に聞く判断は、上流の分岐点に限る」):
+  fork that `~/.claude/CLAUDE.md` describes under「本人に聞く判断は、上流の分岐点に限る」):
   finish with your recommendation and record it as a provisional decision.
 - **It only asks the user to look at something finished**: no issue. Put the URL in the
   report. A session does not wait for the user to have looked.
@@ -298,7 +298,7 @@ A real Story has 2+ Subtasks; the second Story shows one to keep the example sho
 
 Run the checks before creating: structuring-work's 検査表 on the tree, then the preflight of `apply.sh` in step 3. They matter because issue creation is hard to undo — closing an issue leaves it visible forever, and a mis-sliced hierarchy pollutes the repo and the board for everyone. The tree is cheap to fix; twelve issues are not.
 
-Confirm with the user only when the tree contains a new Epic (a decision to invest) and that decision meets the conditions in `~/.claude/CLAUDE.md` under「利用者に聞く判断は、上流の分岐点に限る」. When to confirm and when to file the Epic provisionally is in the Epic row of structuring-work's level table. If the user is away, write in the Epic's body that it is the AI's provisional decision, and proceed.
+Confirm with the user only when the tree contains a new Epic (a decision to invest) and that decision meets the conditions in `~/.claude/CLAUDE.md` under「本人に聞く判断は、上流の分岐点に限る」. When to confirm and when to file the Epic provisionally is in the Epic row of structuring-work's level table. If the user is away, write in the Epic's body that it is the AI's provisional decision, and proceed.
 
 ### 3. Write a manifest, then apply it
 
