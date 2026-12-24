@@ -497,7 +497,7 @@ def measure_false_stop(g, args, until):
         digest = hashlib.sha256(fh.read()).hexdigest()
     data = {"measured_until": int(until), "days": days, "record_files": files, "bash_calls": calls,
             "unique_commands": len(commands), "passed": n_passed, "stopped": n_stopped, "exceptions": exceptions,
-            "by_class": by_class, "stopped_skeletons": rows, "secret_guard_sha256": digest}
+            "by_class": by_class, "stopped_skeletons": rows, "hook_script_sha256": digest}
     written = True
     try:
         with open(os.path.join(args.out, "measure-false-stop.json"), "w", encoding="utf-8") as fh:
