@@ -584,6 +584,146 @@ rc=$?
 [ "$(git -C "$r" rev-list --count --merges feat)" = 1 ] && [ "$rc" -ne 0 ] && [ "$(gl_n)" = 2 ] &&
   [ -z "$(git -C "$r" ls-remote origin refs/heads/zsec)" ]
 verdict "AC-6 マージドライバが標準入力を読んでも、同時に push したほかの枝の値は止まる" $? "exit=$rc 検査の回数=$(gl_n)"
+# --remerge-diff のない git でも、値のないマージの push は止まらない
+r="$TMP/a6old"
+merge_repo "$r"
+nohook -C "$r" merge -q --no-edit main >/dev/null 2>&1
+line="refs/heads/feat $(git -C "$r" rev-parse HEAD) refs/heads/feat 0000000000000000000000000000000000000000"
+(cd "$r" && printf '%s\n' "$line" | PATH="$OLDGIT:$PATH" "$G/pre-push" origin "$r.git" >"$OUT" 2>"$ERR")
+rc=$?
+[ "$(git -C "$r" rev-list --count --merges feat)" = 1 ] && [ "$rc" -eq 0 ]
+verdict "AC-6 --remerge-diff のない git でも、値のないマージの push は通る" $? "exit=$rc"
+
+# === AC-6・AC-25 検査を実行できない、または検出を失わせる git の設定(dotfiles#242) ===
+# gitleaks は、git が失敗するか標準エラーに出力すると、検査をやめ、検出なしで終える。差分の形や内容を変える設定でも、検出しない。
+hard_env=""
+hard_setup() { # $1 = リポジトリ, $2 = 条件の名前。設定を書く。環境変数で渡す条件は、hard_env に入れる
+  hard_env=""
+  case "$2" in
+    trace) hard_env="GIT_TRACE=1" ;;
+    textconv-missing) git -C "$1" config diff.conv.textconv /nonexistent/textconv ;;
+    textconv-changes) git -C "$1" config diff.conv.textconv 'echo converted; true' ;;
+    algorithm) git -C "$1" config diff.algorithm bogus ;;
+    order-file) git -C "$1" config diff.orderFile /nonexistent/order ;;
+    color-ui) git -C "$1" config color.ui always ;;
+    color-diff) git -C "$1" config color.diff always ;;
+    big-file) git -C "$1" config core.bigFileThreshold 1 ;;
+    show-root) git -C "$1" config log.showRoot false ;;
+  esac
+}
+hard_repo() { # $1 = リポジトリ, $2 = s.dat の内容。push していないコミットが 1 つあるリポジトリを作る
+  new_repo "$1"
+  prep_commit "$1" .gitattributes '*.dat diff=conv'
+  new_remote "$1" "$1.git"
+  git -C "$1" checkout -q --orphan feat # 最初のコミットの差分も検査することを、同じ形で確かめる
+  prep_commit "$1" s.dat "$2"
+}
+hard_push() { # $1 = リポジトリ
+  # shellcheck disable=SC2086  # 空なら、引数にしない
+  env $hard_env git -C "$1" push -q origin feat >"$OUT" 2>"$ERR"
+}
+HARD="trace textconv-missing textconv-changes algorithm order-file color-ui color-diff big-file show-root"
+for c in $HARD; do
+  r="$TMP/h1-$c"
+  hard_repo "$r" "$SECRET_LINE"
+  hard_setup "$r" "$c"
+  hard_push "$r"
+  rc=$?
+  [ "$rc" -ne 0 ] && [ -z "$(git -C "$r" ls-remote origin refs/heads/feat 2>/dev/null)" ] && no_secret
+  verdict "AC-6 値を含む push は、git の設定が検査を妨げる条件($c)でも止まり、出力に値がない" $? "exit=$rc"
+  r="$TMP/h0-$c"
+  hard_repo "$r" "hello"
+  hard_setup "$r" "$c"
+  hard_push "$r"
+  rc=$?
+  if [ "$c" = algorithm ]; then # git log 自体が失敗し、検査を実行できない
+    [ "$rc" -ne 0 ] && grep -q -F '検査を実行できなかった' "$ERR" && grep -q -F 'diff.algorithm' "$ERR" && grep -q -F '対処' "$ERR" &&
+      ! grep -q -F 'gitleaks:allow' "$ERR"
+    verdict "AC-25 git が失敗して検査を実行できない push は、値がなくても止まり、標準エラーに理由と対処が出る" $? "exit=$rc"
+  else
+    verdict "AC-4 値のない push は、検査を続けられる条件($c)では通る" "$rc" "exit=$rc"
+  fi
+  # コミットの前の検査でも同じである
+  [ "$c" = show-root ] && continue
+  r="$TMP/h0-$c"
+  before=$(count "$r")
+  printf '%s\n' "$SECRET_LINE" >"$r/t.dat"
+  git -C "$r" add t.dat >/dev/null 2>&1
+  # shellcheck disable=SC2086
+  env $hard_env git -C "$r" commit -qm t >"$OUT" 2>"$ERR"
+  rc=$?
+  [ "$rc" -ne 0 ] && [ "$(count "$r" 2>/dev/null)" = "$before" ] && no_secret
+  verdict "AC-1 値を含むコミットは、git の設定が検査を妨げる条件($c)でも止まり、出力に値がない" $? "exit=$rc"
+done
+# 値がなくても、検査を実行できないコミットは止まる
+r="$TMP/h0-algorithm"
+printf 'hello\n' >"$r/t.dat"
+git -C "$r" add t.dat >/dev/null 2>&1
+# この設定では git commit 自体が、フックの前に失敗する。フックを直接実行する
+(cd "$r" && "$G/pre-commit" </dev/null >"$OUT" 2>"$ERR")
+rc=$?
+[ "$rc" -ne 0 ] && grep -q -F '検査を実行できなかった' "$ERR" && grep -q -F 'diff.algorithm' "$ERR"
+verdict "AC-25 git が失敗して検査を実行できないコミットは、値がなくても止まり、標準エラーに理由が出る" $? "exit=$rc"
+n1="AC-3 diff.noprefix の設定があっても、.secrets/ の下のファイルの push は止まる"
+if need_real "$n1"; then
+  r="$TMP/h-noprefix"
+  new_repo "$r"
+  new_remote "$r" "$r.git"
+  git -C "$r" checkout -q -b feat
+  prep_commit "$r" .secrets/token "NAME=value"
+  git -C "$r" config diff.noprefix true
+  git -C "$r" push -q origin feat >"$OUT" 2>"$ERR"
+  rc=$?
+  [ "$rc" -ne 0 ]
+  verdict "$n1" $? "exit=$rc"
+fi
+# リモートを登録していないリポジトリでは、gitleaks が実行する git ls-remote が失敗する。検査の結果に影響しない
+r="$TMP/h-noremote"
+new_repo "$r"
+git init -q --bare "$r.git"
+git -C "$r" push -q "$r.git" main >"$OUT" 2>"$ERR"
+rc=$?
+verdict "AC-4 リモートを登録していないリポジトリからの、URL を直接指定した push は、終了コード 0 で終わる" "$rc" "exit=$rc"
+# 中継の git が実行されないと、検査が実行されたかを確かめられない
+r="$TMP/h-norelay"
+cp -RP "$G" "$TMP/norelay"
+rm -rf "$TMP/norelay/scan-git"
+new_repo "$r"
+new_remote "$r" "$r.git"
+prep_commit "$r" f.txt "hello"
+git -C "$r" -c core.hooksPath="$TMP/norelay" push -q origin main >"$OUT" 2>"$ERR"
+rc=$?
+[ "$rc" -ne 0 ] && grep -q -F '検査を実行できなかった' "$ERR"
+verdict "AC-25 検査が実行されたことを確かめられない push は、値がなくても止まる" $? "exit=$rc"
+# push の行を一時ファイルに書けないとき。書けるファイルの大きさを 1024 バイトに制限し、行の途中で失敗させる
+r="$TMP/h-full"
+new_repo "$r"
+new_remote "$r" "$r.git"
+main_sha=$(git -C "$r" rev-parse HEAD)
+git -C "$r" checkout -q -b leak
+prep_commit "$r" s.txt "$SECRET_LINE"
+: >"$TMP/h-full.lines"
+for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  printf 'refs/heads/b%s %s refs/heads/b%s %s\n' "$i" "$main_sha" "$i" "$main_sha" >>"$TMP/h-full.lines"
+done
+printf 'refs/heads/leak %s refs/heads/leak %s\n' "$(git -C "$r" rev-parse HEAD)" 0000000000000000000000000000000000000000 >>"$TMP/h-full.lines"
+run_limited() ( # 制限は、このサブシェルの中だけで有効である
+  cd "$r" || exit 99
+  trap '' XFSZ
+  SECRET_HOOKS_TEST_ARGS_LOG='' && export SECRET_HOOKS_TEST_ARGS_LOG
+  if [ "$1" = limit ]; then ulimit -f 1 || exit 99; fi
+  "$G/pre-push" origin "$r.git" <"$TMP/h-full.lines" 2>&1 >/dev/null | cat
+  exit "${PIPESTATUS[0]}"
+)
+run_limited none >/dev/null
+rc0=$?
+ERR_TXT=$(run_limited limit)
+rc=$?
+[ "$rc0" -ne 0 ] && [ "$rc0" -ne 99 ] && [ "$rc" -ne 0 ] && [ "$rc" -ne 99 ] && printf '%s\n' "$ERR_TXT" | grep -q -F '検査を実行できなかった'
+verdict "AC-25 push の行を一時ファイルに書けないと、push は止まり、標準エラーに理由が出る" $? "制限なし=$rc0 制限あり=$rc"
+[ "$(find "$TMPDIR" -name 'secret-guard-*' 2>/dev/null | wc -l | tr -d ' ')" = 0 ]
+verdict "AC-26 検査を実行できなかったときも、全体のフックが作った一時ファイルは残らない" $? "残った"
+
 # 別のリモートにだけあるコミットは、push 先にないため、検査する。up と upstream は、名前の先頭が同じリモートである
 r="$TMP/a6r"
 new_repo "$r"

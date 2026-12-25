@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# gitleaks が実行する git を中継する。全体のフック(../secret-guard-hook)が、このディレクトリを gitleaks の PATH の先頭に置く。
+#
+# gitleaks は、差分を得るために git を実行し、次のときに、検査をやめるか差分を読めないまま、検出なし(終了コード 0)で終える。
+#   git が失敗する、または標準エラーに出力する(警告や GIT_TRACE の出力でもやめる)
+#   利用者の設定で、差分の形か内容が変わる
+# そのため、差分を出力する呼び出し(git -C <場所> log か diff)だけを、次のように変える。ほかの呼び出しは、そのまま実行する。
+#   差分の形と内容に影響する設定を、固定した値にする
+#   標準エラーの出力を gitleaks に渡さず、SECRET_GUARD_GIT_ERR のファイルに書く
+#   git の終了コードを、SECRET_GUARD_GIT_STATUS のファイルに書く。全体のフックは、この値が 0 でなければ止める
+# 2 つの変数がなければ、記録をせず、標準エラーもそのまま出力する(検出の場所を表示するコマンドを、手で実行するとき)。
+# macOS の標準の bash(3.2)でも読める書き方にする。
+set -u
+
+# 自身の場所を PATH から除き、本物の git を使う。git が実行するマージドライバなども、本物の git を使う。
+here=${0%/*}
+path=":$PATH:"
+while [ "$path" != "${path//":$here:"/:}" ]; do path=${path//":$here:"/:}; done
+path=${path#:}
+PATH=${path%:}
+export PATH
+if ! git=$(command -v git) || [ "$git" -ef "$0" ]; then
+  echo "secret-guard: 本物の git が見つからない" >&2
+  exit 127
+fi
+
+case "${1:-} ${3:-}" in
+  "-C log" | "-C diff") ;;
+  *) exec "$git" "$@" ;;
+esac
+
+dir=$2
+sub=$3
+shift 3
+
+run() {
+  # --no-textconv    検査するのは、変換した内容ではなく、コミットされる内容である
+  # -O/dev/null      diff.orderFile を使わない
+  # log.showRoot     最初のコミットの差分も出力する
+  # bigFileThreshold 小さい値だと、テキストのファイルもバイナリとして扱われる(512m は git の既定の値である)
+  # *Prefix          場所の先頭が変わると、ファイルの名前の規則と allowlist が一致しない
+  # format・log.*    コミットの ID を読めないと、.gitleaksignore の Fingerprint が一致しない
+  "$git" \
+    -c color.ui=false -c color.diff=false \
+    -c log.showRoot=true -c core.bigFileThreshold=512m \
+    -c diff.noprefix=false -c diff.mnemonicPrefix=false -c diff.srcPrefix=a/ -c diff.dstPrefix=b/ \
+    -c diff.submodule=short \
+    -c format.pretty=medium -c log.date=default -c log.abbrevCommit=false -c log.showSignature=false \
+    -C "$dir" "$sub" --no-textconv --no-ext-diff -O/dev/null "$@"
+}
+
+if [ -z "${SECRET_GUARD_GIT_STATUS:-}" ] || [ -z "${SECRET_GUARD_GIT_ERR:-}" ]; then
+  run "$@"
+  exit $?
+fi
+status=$SECRET_GUARD_GIT_STATUS
+err=$SECRET_GUARD_GIT_ERR
+unset SECRET_GUARD_GIT_STATUS SECRET_GUARD_GIT_ERR
+run "$@" 2>"$err"
+rc=$?
+# gitleaks は、標準出力が閉じるまで読む。閉じるのは、このスクリプトが終わるときである。そのため、記録は gitleaks が終わる前に書かれる
+printf '%s\n' "$rc" >"$status"
+exit "$rc"
