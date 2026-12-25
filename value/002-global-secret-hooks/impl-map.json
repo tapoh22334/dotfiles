@@ -558,10 +558,21 @@
     },
     "REQ-002-048": {
       "implemented_by": [
-        "global-githooks/secret-guard-hook の、gitleaks の終了コードの扱い(0 でなければ、その終了コードで終える。出力は >&2 で残す)。時間切れの処理はない"
+        "global-githooks/secret-guard-hook の、gitleaks の終了コードの扱い(0 でなければ、その終了コードで終える。出力は >&2 で残す)。時間切れの処理はない",
+        "global-githooks/scan-git/git(gitleaks が実行する git を中継し、設定を固定し、終了コードを記録する)",
+        "global-githooks/secret-guard-hook の run_gitleaks()・git_failed()・not_scanned()(記録が 0 でなければ、理由と対処を出力して止める)",
+        "global-githooks/secret-guard-hook の pre-push の、一時ファイルへの書き込みと読み取りの確認"
       ],
       "verified_by": [
-        "scripts/tests/test_global_hooks.sh の AC-25 の件(4 件。読めない設定、TOML でない設定、時間のかかる検査)"
+        "scripts/tests/test_global_hooks.sh の AC-25 の件(4 件。読めない設定、TOML でない設定、時間のかかる検査)",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 値を含む push は、git の設定が検査を妨げる条件(…)でも止まり、出力に値がない」(条件ごとに 1 件。9 件)",
+        "scripts/tests/test_global_hooks.sh の件「AC-1 値を含むコミットは、git の設定が検査を妨げる条件(…)でも止まり、出力に値がない」(条件ごとに 1 件。8 件)",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 値のない push は、検査を続けられる条件(…)では通る」(条件ごとに 1 件。8 件)",
+        "scripts/tests/test_global_hooks.sh の件「AC-25 git が失敗して検査を実行できない push は、値がなくても止まり、標準エラーに理由と対処が出る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-25 git が失敗して検査を実行できないコミットは、値がなくても止まり、標準エラーに理由が出る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-25 検査が実行されたことを確かめられない push は、値がなくても止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-25 push の行を一時ファイルに書けないと、push は止まり、標準エラーに理由が出る」",
+        "scripts/tests/test_global_hooks.sh の件「AC-3 diff.noprefix の設定があっても、.secrets/ の下のファイルの push は止まる」"
       ]
     },
     "REQ-002-049": {
@@ -611,7 +622,7 @@
     },
     "REQ-002-054": {
       "implemented_by": [
-        "global-githooks/secret-guard-hook の pre-push の mktemp と trap(EXIT で消す。HUP・INT・TERM は exit に変える)。ほかに書くファイルはない"
+        "global-githooks/secret-guard-hook の 一時ファイルのディレクトリの mktemp と trap(EXIT で消す。HUP・INT・TERM は exit に変える)。ほかに書くファイルはない"
       ],
       "verified_by": [
         "scripts/tests/test_global_hooks.sh の AC-26 の件(4 件。同時の実行と、途中の中断。本物の gitleaks が要る件である)"
