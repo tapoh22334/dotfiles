@@ -22,14 +22,30 @@ if [ -n "$global_hooks" ] && [ -f "$global_hooks/pre-push" ] && [ -x "$global_ho
   SECRET_GUARD_NO_CHAIN=1 "$global_hooks/pre-push" "$@" <"$input"
 fi
 
+# 検査するのは、まだ push 先にないコミットである。push 先のリモートの枝から到達できるコミットを除く。
+# 既定の枝を取り込むか rebase した枝で、公開済みのコミットを検査しないためである。ほかのリモートにだけあるコミットは除かない。
+# 判定には、手元の追跡の枝を使う。push 先で枝が消されたか戻されたあと、手元が古いままなら、そのコミットは検査されない。
+# 次のときは、追跡の枝が push 先を表さないため、除かない。
+#   URL を直接指定した push、取得と push の URL が違うか複数あるリモート、--remotes= がほかのリモートにも当たる名前
+published=""
+remote=${1:-}
+if [[ $remote =~ ^[A-Za-z0-9._][A-Za-z0-9._/-]*$ ]] &&
+  fetch_url=$(git remote get-url --all "$remote" 2>/dev/null) &&
+  push_url=$(git remote get-url --push --all "$remote" 2>/dev/null) &&
+  [ "$fetch_url" = "$push_url" ] && [[ $push_url != *$'\n'* ]] &&
+  [[ $'\n'"$(git remote)" != *$'\n'"$remote/"* ]]; then
+  published=" --not --remotes=$remote"
+fi
+
 zero=0000000000000000000000000000000000000000
 ranges=()
 while read -r _local_ref local_sha _remote_ref remote_sha; do
   [ "$local_sha" = "$zero" ] && continue  # ブランチ削除
-  if [ "$remote_sha" = "$zero" ]; then
-    ranges+=("$local_sha --not --remotes")
+  # リモートの側のコミットが手元にない(取得していない枝への強制 push)ときは、範囲の始まりにできない
+  if [ "$remote_sha" != "$zero" ] && git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+    ranges+=("$remote_sha..$local_sha$published")
   else
-    ranges+=("$remote_sha..$local_sha")
+    ranges+=("$local_sha$published")
   fi
 done <"$input"
 [ ${#ranges[@]} -eq 0 ] && exit 0
@@ -40,9 +56,18 @@ if ! command -v gitleaks >/dev/null 2>&1; then
 fi
 
 for range in "${ranges[@]}"; do
-  gitleaks git --log-opts="$range" --redact --no-banner --config .gitleaks.toml .
+  # remerge は、マージコミットのうち、手で加えた内容(競合の解消など)だけを差分にする。
+  # 指定がないとマージコミットの差分は出力されず、--cc の形式は gitleaks が読めない。
+  # 親が 3 つ以上のマージは、remerge でも出力されない。その内容を見るのは、下の AI のレビューと CI の gitleaks である。
+  leak_opts="$range --diff-merges=remerge"
+  # gitleaks は、git log が失敗しても終了コード 0 で終える。検査しないまま通さないように、先に確かめる
+  # shellcheck disable=SC2086  # 複数の引数に分ける
+  if ! git log --oneline $leak_opts >/dev/null; then
+    echo "pre-push: 検査する範囲を読めないため push を止めた(git 2.35 以降が要る)" >&2
+    exit 1
+  fi
+  gitleaks git --log-opts="$leak_opts" --redact --no-banner --config .gitleaks.toml .
   # 途中のコミットで足して消したものも公開されるため、最終差分ではなく各コミットを見る
-  # shellcheck disable=SC2086  # range は複数の引数に分ける
   # --cc はマージコミットで手で解決した内容も出す
   # shellcheck disable=SC2086
   git log -p --cc --reverse --no-color --format='commit %H%n%s%n' $range >>"$patch"

@@ -25,13 +25,9 @@ jobs:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v3
 
+      # 版と、検査するファイルの選び方は、スクリプトの中で固定する。手元でも同じスクリプトを実行する(dotfiles#238)
       - name: Run ShellCheck
-        uses: ludeeus/action-shellcheck@master
-        with:
-          # .zshrc/.zsh: zsh は ShellCheck 非対応 (SC1071)
-          # fzfbookmark: bash から ruby -x で自身を再実行する polyglot。
-          #   後半は Ruby なのでシェルとして解析できない
-          ignore_names: '*.zsh .zshrc fzfbookmark'
+        run: bash scripts/shellcheck.sh
 
   # ローカルのフックを迂回した(--no-verify、フック未設定の clone)変更を PR で止める
   gitleaks:
@@ -115,6 +111,8 @@ jobs:
       # 全体の git のフックと導入のスクリプトの回帰テスト。gitleaks がない環境では、代わりのスクリプトで分岐を確かめる
       - name: 全体のフックの回帰テスト
         run: bash scripts/tests/test_global_hooks.sh
+      - name: pre-push が検査するコミットの範囲の回帰テスト
+        run: bash scripts/tests/test_pre_push_range.sh
       - name: 用語の揺れを探す check_terms.py の回帰テスト
         run: bash config/claude/.claude/skills/glossary/tests/test_check_terms.sh
 
