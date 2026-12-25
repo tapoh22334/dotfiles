@@ -3,6 +3,7 @@ id: which-mechanism-applies-check-to-all-repos
 kind: question
 parent: 002-global-secret-hooks-build
 activity: research
+themes: [check-mechanism-survey]
 title: "1 台のマシンの全リポジトリに、コミットの前の検査をどの仕組みで適用するか"
 status: answered
 date: 2026-12-24

@@ -3,6 +3,7 @@ id: issue-session-command
 kind: artifact
 artifact: tool
 title: "issue-session(Issue のラベルから作業を始める仕組み)"
+themes: [work-start-to-close]
 activity: implementation
 status: active
 date: 2026-12-23

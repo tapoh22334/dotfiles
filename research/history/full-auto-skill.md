@@ -3,6 +3,7 @@ id: full-auto-skill
 kind: artifact
 artifact: tool
 title: "full-auto(作業を最後まで任せるスキル)"
+themes: [work-start-to-close]
 activity: implementation
 status: active
 date: 2026-12-23
