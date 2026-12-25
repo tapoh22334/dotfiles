@@ -129,10 +129,21 @@ def judgment_problems(tree, judgment):
     return [p for finding in findings for p in finding_problems(tree, rule, finding)]
 
 
-def check_problems(check, verdicts):
+def unfinished(review):
+    """検査を終えられなかった理由。終わっていれば None を返す。"""
+    check = review.get("check")
+    if isinstance(check, dict) and check.get("exit_code") not in (0, 1) and filled(check.get("error")):
+        return check["error"]
+    return None
+
+
+def check_problems(check, verdicts, commit):
     """検査の結果の欄と、検査の違反に反する判定を調べる。"""
     if not isinstance(check, dict) or not integer(check.get("exit_code")):
         return ["検査の結果(check)に終了コード(exit_code)がない"]
+    head = check.get("head")
+    if head is not None and not (filled(head) and filled(commit) and head.startswith(commit)):
+        return ["検査したコミット(check.head)が、レビューしたコミット(commit)と違う: %r、%r" % (head, commit)]
     if check["exit_code"] not in (0, 1):
         return [] if filled(check.get("error")) else ["検査を終えられなかった理由(check.error)がない"]
     violations = check.get("violations")
@@ -165,7 +176,8 @@ def inspect(review, root=None):
             problems.append("%s: 判定が %d つある" % (rule, rules.count(rule)))
     for judgment in judgments:
         problems += ["%s: %s" % (judgment["rule"], p) for p in judgment_problems(tree, judgment)]
-    problems += check_problems(review.get("check"), {j["rule"]: j.get("verdict") for j in judgments})
+    problems += check_problems(review.get("check"), {j["rule"]: j.get("verdict") for j in judgments},
+                               review.get("commit"))
     return missing, problems
 
 
@@ -173,8 +185,6 @@ def summary(review):
     judgments = review["judgments"]
     counts = ["%s %d" % (v, sum(j["verdict"] == v for j in judgments)) for v in VERDICTS]
     out = ["形はそろっている: %s(%d 回目): %s" % (review["skill"], review["round"], " / ".join(counts))]
-    if review["check"].get("error"):
-        out.append("検査は終わっていない: %s" % review["check"]["error"])
     found = [(f, j["rule"]) for j in judgments if j["verdict"] == "反する" for f in j["findings"]]
     for finding, rule in sorted(found, key=lambda x: (-x[0]["severity"], x[1])):
         out.append("重大度 %d %s %s:%d %s" % (finding["severity"], rule, finding["path"], finding["line"], finding["fix"]))
@@ -194,6 +204,8 @@ def main():
         review, note = {}, "出力を JSON として読めない: %s" % e
     if not isinstance(review, dict):
         review, note = {}, "出力がオブジェクトでない"
+    if unfinished(review):
+        print("検査は終わっていない: %s" % unfinished(review))
     missing, problems = inspect(review, args.root)
     if missing:
         print("レビューが終わっていない。判定が欠けた決まり: %s" % "・".join(missing))

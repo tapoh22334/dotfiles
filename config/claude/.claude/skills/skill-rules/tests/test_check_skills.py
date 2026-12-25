@@ -11,6 +11,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -463,6 +464,7 @@ class TermTest(Sample):
         for violation in out["violations"]:
             if violation["skill"] == "beta":
                 self.assertIn("受付係", violation["source"])
+                self.assertIn("用語集の語と別の対象を指すなら、別の語にする", violation["fix"])
 
     def test_not_a_violation(self):
         described = BETA.replace("札を配るときに使う。", "「窓口役を呼んで」で使う。")
@@ -572,6 +574,43 @@ class ScopeTest(Sample):
         self.assertEqual((out["skills"], {v["skill"] for v in out["violations"]}), (1, {"alpha"}))
         self.assertEqual(self.check(1, "--skill", "alpha", "--skill", "beta")["skills"], 2)
         self.assertIn("nobody", self.check(2, "--skill", "nobody")["error"])
+
+    def test_changed_skills(self):
+        bad = BETA + "窓口役が札を配る。\n"
+        cases = [
+            ("変更", {"skills/beta/SKILL.md": bad}, 1, ["beta"], 1),
+            ("道具だけの変更", {"skills/beta/scripts/a.py": "pass\n"}, 0, ["beta"], 1),
+            ("削除", {"skills/beta": None}, 0, ["beta"], 0),
+            ("改名", {"skills/beta": None, "skills/beta2/SKILL.md": BETA.replace("赤い札", "青い札")}, 0, ["beta", "beta2"], 1),
+            ("外部のスキル", {"skills/delta/SKILL.md": DELTA + "箱。\n"}, 0, ["delta"], 0),
+            ("見本のスキル", {"skills/alpha/tests/sample/SKILL.md": bad}, 0, ["alpha"], 1),
+        ]
+        for name, files, code, changed, count in cases:
+            with self.subTest(name):
+                self.branch(files)
+                out = self.check(code, "--changed")
+                self.assertEqual((out["changed"], out["skills"]), (changed, count))
+                self.assertLessEqual({v["skill"] for v in out["violations"]}, set(changed))
+        self.assertIsNone(self.check(0)["changed"])
+
+    def test_no_skill_was_changed(self):
+        # 用語集が壊れていても 0 で終わるのは、内容を取り出す前に終わるためである
+        self.branch({"guides/glossary.md": "# 用語集\n", "/tests/sample/SKILL.md": BETA})
+        out = self.check(0, "--changed")
+        self.assertEqual((out["changed"], out["skills"], out["files"], out["violations"]), ([], 0, 0, []))
+        self.assertEqual(out["base"], git(self.repo, "rev-parse", "origin/master"))
+        self.assertIn("変えたスキルがない", [s["reason"] for s in out["skipped"]])
+        text = self.run_raw("--repo", self.repo, "--base", "origin/master", "--changed").stdout.decode("utf-8")
+        self.assertIn("調べたスキル: 0", text)
+        self.assertIn("変えたスキルがない", text)
+
+    def test_changed_with_other_arguments(self):
+        for args in (["--repo", self.repo, "--base", "origin/master", "--changed", "--skill", "beta"],
+                     ["--installed", "--changed"]):
+            with self.subTest(args=args[-2:]):
+                done = self.run_raw(*args)
+                self.assertEqual((done.returncode, done.stdout), (2, b""))
+                self.assertIn(b"--changed", done.stderr)
 
     def test_installed(self):
         other = self.work / "other"
@@ -706,7 +745,7 @@ class OutputTest(Sample):
     def test_json_keys(self):
         self.branch({"/README.md": "# 直した\n"})
         out = self.check(0)
-        self.assertEqual(set(out), {"mode", "base", "head", "skills", "files", "excluded_external", "tables",
+        self.assertEqual(set(out), {"mode", "base", "head", "changed", "skills", "files", "excluded_external", "tables",
                                     "skipped", "unreadable", "unknown", "unknown_items", "source_unverified_rows",
                                     "stale_rows", "counts", "violations", "error"})
         self.assertEqual(set(out["counts"]), {"写し", "参照先", "避ける表現", "git の外", "正本にない行"})
@@ -769,19 +808,23 @@ class IncompleteTest(Sample):
         started = self.work / "started"
         script.write_text("import os, time\nopen(%r, 'w').write(str(os.getpid()))\ntime.sleep(60)\n" % str(started),
                           encoding="utf-8")
-        process = subprocess.Popen(
-            [sys.executable, str(self.tool / "skill-rules/scripts/check_skills.py"),
-             "--repo", str(self.repo), "--base", "origin/master"],
-            env=dict(ENV, HOME=str(self.home_a), TMPDIR=str(self.tmp)), stdout=subprocess.PIPE)
-        while not (started.is_file() and started.read_text()) and process.poll() is None:
-            time.sleep(0.05)
-        process.terminate()
-        out = process.communicate(timeout=30)[0].decode("utf-8")
-        self.assertEqual(process.returncode, 2)
-        self.assertIn("検査を終えられない", out)
-        self.assertEqual(os.listdir(self.tmp), [])
-        with self.assertRaises(ProcessLookupError):
-            os.kill(int(started.read_text()), 0)
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(number):
+                process = subprocess.Popen(
+                    [sys.executable, str(self.tool / "skill-rules/scripts/check_skills.py"),
+                     "--repo", str(self.repo), "--base", "origin/master"],
+                    env=dict(ENV, HOME=str(self.home_a), TMPDIR=str(self.tmp)), stdout=subprocess.PIPE)
+                while not (started.is_file() and started.read_text()) and process.poll() is None:
+                    time.sleep(0.05)
+                process.send_signal(number)
+                out = process.communicate(timeout=30)[0].decode("utf-8")
+                child = int(started.read_text())
+                started.unlink()
+                self.assertEqual(process.returncode, 2)
+                self.assertIn("検査を終えられない", out)
+                self.assertEqual(os.listdir(self.tmp), [])
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(child, 0)
 
     def test_no_base(self):
         self.incomplete("基点のコミットがない", "--repo", self.repo, "--base", "origin/none")

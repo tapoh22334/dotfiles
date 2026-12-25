@@ -3,12 +3,13 @@
 
 Claude Code の PreToolUse フック(Bash)として動く(~/.claude/settings.json)。標準入力にフックの入力の JSON を受け取る。
 
-このフックは、対象(作業ツリー・枝・取り込み先・変えたスキル)の決定と、結果の出力だけをする。
-違反の判定は、配置先の ~/.claude/skills/skill-rules/scripts/check_skills.py がする。
+このフックは、対象(作業ツリー・枝・取り込み先)の決定と、結果の出力だけをする。
+変えたスキルの決定と違反の判定は、配置先の ~/.claude/skills/skill-rules/scripts/check_skills.py がする。
 検査できないときと、フック自身が失敗したときは、止めずに、検査していないことと理由をセッションに渡す。
 gh pr create と gh pr new を実行しないコマンドでは、git も検査も起動せず、何も出力しない。
 """
 import collections
+import itertools
 import json
 import os
 import re
@@ -20,8 +21,6 @@ LIMIT = 20  # 検査を待つ秒数。git の実行も含む。settings.json の
 GRACE = 3  # SIGTERM を送ってから SIGKILL を送るまでの秒数
 MAX_TEXT = 9500  # セッションに渡せる文は 10,000 文字までである
 MAX_NAMES = 20  # 文に並べるスキルの名前の数
-# パスにこれらのディレクトリを含む SKILL.md は、スキルとして扱わない(check_skills.py の NOT_SKILLS と同じ)
-NOT_SKILLS = ("vendor", "evals", "tests", "experiments", "trials", "fixtures")
 
 UNKNOWN = "\0"  # 実行するまで値が決まらない部分
 KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "{", "!"}
@@ -29,6 +28,9 @@ KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "{", "!"}
 WRAPPERS = {"command": "", "builtin": "", "exec": "a", "nohup": "", "time": "fo", "env": "uCS", "nice": "n",
             "sudo": "ugpChDRT", "timeout": "sk", "xargs": "InPLdsEa"}
 SHELLS = {"bash", "sh", "zsh", "dash"}
+# HEAD を変えうる git のサブコマンドと、git のオプションのうち値を取るもの
+MOVES = {"commit", "checkout", "switch", "merge", "rebase", "reset", "cherry-pick", "revert", "pull", "am"}
+GIT_VALUES = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--config-env"}
 # gh pr create のオプションのうち、値を取るもの
 GH_SHORT = "aBbFHlmpRrTt"
 GH_LONG = {"--base": "B", "--head": "H", "--repo": "R", "--assignee": "a", "--body": "b", "--body-file": "F",
@@ -39,14 +41,17 @@ ASSIGN = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=")
 PLAIN = re.compile(r"[^\s;&|<>()'\"\\$`~#]+")
 QUOTED = re.compile(r"[^\"\\$`]+")
 VARIABLE = re.compile(r"\$(?:([A-Za-z_][A-Za-z0-9_]*)|\{([A-Za-z_][A-Za-z0-9_]*)\})")
-OTHER_VALUE = re.compile(r"\$(?:\{[^}]*\}|[0-9?#$!@*_-])")
+OTHER_VALUE = re.compile(r"\$(?:\{[^}]{0,100}\}|[0-9?#$!@*_-])")
 ANSI_QUOTE = re.compile(r"\$'((?:\\[\s\S]|[^'\\])*)'")
 BACKTICKS = re.compile(r"`((?:\\[\s\S]|[^`\\])*)`")
 REDIRECT = re.compile(r"&>>|&>|<<<|<<-|<<|<>|<&|>>|>&|>\||<|>")
 DELIMITER = re.compile(r"[ \t]*((?:'[^']*'|\"[^\"]*\"|\\.|[^\s;&|<>()'\"\\])+)")
-MENTION = re.compile(r"\bgh\s[^\n]*\bpr\s+(?:create|new)\b")
+FUNCTION = re.compile(r"(?:function\s+{0}(?:[ \t]*\(\s*\))?|{0}[ \t]*\(\s*\))\s*(\{{(?=\s)|\()".format(r"[^\s;&|<>(){}'\"\\$`=#]+"))
+# 繰り返しの長さを制限する。制限しないと、長い行で、行の長さの 2 乗の時間がかかる
+MENTION = re.compile(r"\bgh\s[^\n]{0,100}\bpr\s{1,9}(?:create|new)\b")
 
-Target = collections.namedtuple("Target", "cwd base head repo")
+# moved は、PR の作成より前に HEAD を変えうる git の、作業ツリーの場所(決まらなければ None)の列である
+Target = collections.namedtuple("Target", "cwd base head repo moved")
 
 
 class NotChecked(Exception):
@@ -57,6 +62,10 @@ class NotChecked(Exception):
 
 class Scope(list):
     """かっこかコマンド置換の中のコマンドの列。中の cd と代入は、外に影響しない。"""
+
+
+class Body(Scope):
+    """関数の定義の本体。"""
 
 
 class Scanner:
@@ -70,25 +79,43 @@ class Scanner:
     def commands(self, close=""):
         """close までを読む。単純なコマンド(語の列)と、入れ子の Scope の列を返す。"""
         text, found, words, word, dropped = self.text, Scope(), [], None, False
+        start = True  # 次の語が、コマンドの先頭の語か
 
         def end_word():
-            nonlocal word, dropped
+            nonlocal word, dropped, start
             if word:
                 if not dropped:
-                    words.append(word)
+                    # 隣り合う文字列は、ここで一度につなぐ。読むたびにつなぐと、長さの 2 乗の時間がかかる
+                    words.append([p for text, parts in itertools.groupby(word, lambda p: isinstance(p, str))
+                                  for p in (["".join(parts)] if text else parts)])
+                    start = start and len(words[-1]) == 1 and words[-1][0] in KEYWORDS
                 dropped = False
             word = None
 
         def end_command():
-            nonlocal words, dropped
+            nonlocal words, dropped, start
             end_word()
             if words:
                 found.append(words)
-            words, dropped = [], False
+            words, dropped, start = [], False, True
 
         while self.at < len(text):
             c, two = text[self.at], text[self.at:self.at + 2]
-            if c == close:
+            if start and word is None and not c.isspace():
+                function = FUNCTION.match(text, self.at)
+                if function:
+                    self.at = function.end()
+                    found.append(Body(self.commands("}" if function.group(1) == "{" else ")")))
+                    continue
+                if c == "{" and two[1:].isspace():
+                    self.at += 1
+                    found.extend(self.commands("}"))
+                    continue
+                if c == close == "}" and two[1:] in " \t\n;&|)<>":
+                    self.at += 1
+                    end_command()
+                    return found
+            if c == close == ")":
                 self.at += 1
                 end_command()
                 return found
@@ -162,10 +189,7 @@ class Scanner:
         c = text[self.at]
 
         def put(part, length):
-            if word and isinstance(word[-1], str) and isinstance(part, str):
-                word[-1] += part
-            else:
-                word.append(part)
+            word.append(part)
             self.at += length
 
         run = (QUOTED if quoted else PLAIN).match(text, self.at)
@@ -217,15 +241,22 @@ class Scanner:
 # ---- PR を作るコマンドと、その対象を探す ----
 
 class State:
-    def __init__(self, cwd, names):
-        self.cwd = cwd  # 決まらなければ None
-        self.previous = None
+    def __init__(self, cwd, names, previous=None, moved=None):
         self.names = names
+        self.cwd = previous
+        self.go(cwd)
+        self.moved = [] if moved is None else moved  # HEAD を変えうる git の場所。かっこの中と外で共有する
 
     def copy(self):
-        new = State(self.cwd, dict(self.names))
-        new.previous = self.previous
-        return new
+        return State(self.cwd, dict(self.names), self.previous, self.moved)
+
+    def go(self, cwd):
+        """場所を移る。決まらなければ None を渡す。"""
+        self.previous, self.cwd = self.cwd, cwd
+        for name, place in (("OLDPWD", self.previous), ("PWD", cwd)):
+            self.names.pop(name, None)
+            if place is not None:
+                self.names[name] = place
 
 
 def value(word, names):
@@ -253,7 +284,10 @@ def options(args, at, takes_value):
 def walk(scope, state, found):
     """実行される順にコマンドを読み、PR を作るコマンドの Target を found に足す。"""
     for words in scope:
-        if isinstance(words, Scope):
+        if isinstance(words, Body):
+            # 本体の PR の作成は対象にしない。本体の git は、定義のあとで呼び出されるものとして扱う
+            walk(words, state.copy(), [])
+        elif isinstance(words, Scope):
             walk(words, state.copy(), found)
         else:
             simple(words, state, found)
@@ -286,7 +320,7 @@ def simple(words, state, found):
     if name == "cd":
         change_directory(args, state)
     elif name in ("pushd", "popd"):
-        state.cwd = None
+        state.go(None)
     elif name in ("export", "declare", "typeset", "local", "readonly"):
         state.names.update(filter(None, (assignment(w, state.names) for w in words[at + 1:])))
     elif name in ("for", "select", "read", "unset"):
@@ -298,8 +332,12 @@ def simple(words, state, found):
             inner = state.copy()
             inner.names = names
             walk(Scanner(args[rest]).commands(), inner, found)
+    elif name == "git":
+        command, place = git_command(args, state.cwd, names)
+        if command in MOVES or UNKNOWN in command:
+            state.moved.append(place)
     elif name == "gh":
-        target = pull_request(args, state.cwd, names)
+        target = pull_request(args, state, names)
         if target and target not in found:
             found.append(target)
 
@@ -307,17 +345,29 @@ def simple(words, state, found):
 def change_directory(args, state):
     at, _ = options(args, 0, "")
     target = args[at] if at < len(args) else state.names.get("HOME", UNKNOWN)
-    if target == "-":
-        state.cwd, state.previous = state.previous, state.cwd
-        return
-    state.previous = state.cwd
-    if UNKNOWN in target or (state.cwd is None and not os.path.isabs(target)):
-        state.cwd = None
-    else:
-        state.cwd = os.path.normpath(os.path.join(state.cwd or "/", target))
+    state.go(state.previous if target == "-" else resolve(state.cwd, target))
 
 
-def pull_request(args, cwd, names):
+def resolve(cwd, target):
+    """cwd から見た target の絶対パス。決まらなければ None を返す。"""
+    if UNKNOWN in target or (cwd is None and not os.path.isabs(target)):
+        return None
+    return os.path.normpath(os.path.join(cwd or "/", target))
+
+
+def git_command(args, cwd, names):
+    """git のサブコマンドと、対象の作業ツリーの中の場所(決まらなければ None)を返す。"""
+    known, at = not {"GIT_DIR", "GIT_WORK_TREE"} & set(names), 0
+    while at < len(args) and args[at].startswith("-"):
+        option, equal, _ = args[at].partition("=")
+        if option == "-C":
+            cwd = resolve(cwd, args[at + 1])
+        known = known and option not in ("--git-dir", "--work-tree")
+        at += 2 if option in GIT_VALUES and not equal else 1
+    return "".join(args[at:at + 1]), cwd if known else None
+
+
+def pull_request(args, state, names):
     """gh の引数が PR を作るものなら Target を返す。"""
     given, rest, at = {}, [], 0
     while at < len(args):
@@ -349,7 +399,10 @@ def pull_request(args, cwd, names):
             rest.append(arg)
     if rest[:1] != ["pr"] or rest[1:2] not in (["create"], ["new"]) or "h" in given or "--help" in given:
         return None
-    return Target(cwd, given.get("B", ""), given.get("H", ""), given.get("R") or names.get("GH_REPO", ""))
+    if given.get("--dry-run", "false") != "false":  # PR を作らない
+        return None
+    return Target(state.cwd, given.get("B", ""), given.get("H", ""), given.get("R") or names.get("GH_REPO", ""),
+                  tuple(state.moved))
 
 
 # ---- 対象を検査する ----
@@ -374,13 +427,17 @@ class Checker:
             raise NotChecked("時間切れ(%d 秒以内に git が終わらない)" % LIMIT)
         return done.returncode, os.fsdecode(done.stdout)
 
-    def commit(self, top, *names):
-        """names のうち、最初に見つかった (名前, コミット)。"""
+    def top(self, where):
+        """作業ツリーの最上位。git のリポジトリでなければ None を返す。"""
+        code, out = self.git(where, "rev-parse", "--show-toplevel")
+        return None if code else out.rstrip("\n")
+
+    def branch(self, top, *names):
+        """names のうち、最初に見つかった枝。"""
         for name in names:
-            code, out = self.git(top, "rev-parse", "--verify", "--quiet", "--end-of-options", name + "^{commit}")
-            if not code:
-                return name, out.strip()
-        return None, None
+            if not self.git(top, "rev-parse", "--verify", "--quiet", "--end-of-options", name + "^{commit}")[0]:
+                return name
+        return None
 
     def examine(self, target):
         """(止めるか, セッションに渡す文)"""
@@ -388,34 +445,31 @@ class Checker:
             raise NotChecked("cd の先に展開できない変数などがあり、対象の作業ツリーが決まらない")
         if UNKNOWN in target.base + target.head:
             raise NotChecked("枝の名前に展開できない変数がある")
-        code, top = self.git(target.cwd, "rev-parse", "--show-toplevel")
-        if code:
+        top = self.top(target.cwd)
+        if top is None:
             raise NotChecked("対象の作業ツリーが git のリポジトリでない: " + target.cwd)
-        top = top.rstrip("\n")
+        # 除くのは、別の作業ツリーの HEAD だと決まる場合だけである。--head の枝は、どの作業ツリーからも変わりうる
+        if target.moved and (target.head or any(p is None or self.top(p) in (None, top) for p in target.moved)):
+            raise NotChecked("同じコマンドの中で HEAD が変わるため、検査していない。PR の作成を別のコマンドに分けると検査できる")
         if target.repo:
             _, url = self.git(top, "remote", "get-url", "origin")
             if UNKNOWN in target.repo or slug(target.repo) != slug(url):
                 raise NotChecked("-R か GH_REPO のリポジトリが、作業ツリーの origin と違う: "
                                  + target.repo.replace(UNKNOWN, "?"))
-        base, head, start, end = self.range(top, target)
-        skills = self.changed_skills(top, start, end)
-        if not skills:
-            return False, "スキルの決まり: スキルの変更がないため、検査しなかった(基点 %s)。" % start
+        base, head = self.range(top, target)
         if not os.path.isfile(os.path.expanduser(SCRIPT)):
             raise NotChecked("検査のスクリプトがない: " + SCRIPT)
-        args = ["--repo", top, "--base", base] + (["--head", head] if head != "HEAD" else [])
-        for skill in skills:
-            args += ["--skill", skill]
-        return compose(self.check(args), args if len(skills) <= MAX_NAMES else args[:-2 * len(skills)], skills, self.room)
+        args = ["--repo", top, "--base", base, "--changed"] + (["--head", head] if head != "HEAD" else [])
+        out = self.check(args)
+        if not out["changed"]:
+            return False, "スキルの決まり: スキルの変更がないため、検査しなかった(基点 %s)。" % out["base"]
+        return compose(out, args, self.room)
 
     def range(self, top, target):
-        """(基点を求める枝, 変更後の枝, 基点のコミット, 変更後のコミット)"""
-        if target.head:
-            branch = target.head.rpartition(":")[2]
-            head, end = self.commit(top, "refs/heads/" + branch, "refs/remotes/origin/" + branch)
-        else:
-            head, end = self.commit(top, "HEAD")
-        if not end:
+        """(取り込み先の枝, 変更後の枝)"""
+        name = target.head.rpartition(":")[2]
+        head = self.branch(top, *(["refs/heads/" + name, "refs/remotes/origin/" + name] if name else ["HEAD"]))
+        if not head:
             raise NotChecked("変更後の枝がないか、コミットがない: " + (target.head or "HEAD"))
         base = "refs/remotes/origin/" + target.base
         if not target.base:
@@ -424,27 +478,9 @@ class Checker:
                 raise NotChecked("基点を求められない: origin/HEAD がない(git remote set-head origin -a で作れる)")
             base = out.strip()
         short = base[len("refs/remotes/"):]
-        if not self.commit(top, base)[1]:
+        if not self.branch(top, base):
             raise NotChecked("基点を求められない: %s がない(git fetch origin で取得できる)" % short)
-        code, start = self.git(top, "merge-base", base, end)
-        if code:
-            raise NotChecked("基点を求められない: %s と変更後の履歴がつながらない" % short)
-        return short, head, start.strip(), end
-
-    def changed_skills(self, top, start, end):
-        """基点と変更後の間で、ディレクトリの中のファイルが変わったスキルの名前。"""
-        results = [self.git(top, "diff-tree", "-r", "-z", "--name-only", "--no-renames", start, end)]
-        results += [self.git(top, "ls-tree", "-r", "-z", "--name-only", commit) for commit in (start, end)]
-        if any(code for code, _ in results):
-            raise NotChecked("変更の一覧を git から読めない")
-        changed, *trees = [out.split("\0")[:-1] for _, out in results]
-        names = set()
-        for path in {path for tree in trees for path in tree}:
-            folder, _, name = path.rpartition("/")
-            if name == "SKILL.md" and not set(NOT_SKILLS) & set(folder.split("/")):
-                if any(c.startswith(folder + "/" if folder else "") for c in changed):
-                    names.add(os.path.basename(folder or top))
-        return sorted(names)
+        return short, head
 
     def check(self, args):
         """検査を実行し、出力の JSON を返す。どう終わっても、検査のプロセスを残さない。"""
@@ -492,8 +528,9 @@ def slug(repository):
 
 # ---- 出力 ----
 
-def compose(out, args, skills, room):
+def compose(out, args, room):
     import shlex
+    skills = out["changed"]
     new, known = (sum(count[status] for count in out["counts"].values()) for status in ("new", "known"))
     unknown = out["unknown_items"]
     names = "、".join(skills[:MAX_NAMES]) + ("、ほか %d" % (len(skills) - MAX_NAMES) if len(skills) > MAX_NAMES else "")
@@ -509,6 +546,7 @@ def compose(out, args, skills, room):
                 "* 引用する語は、バッククォートで囲む。",
                 "* 置き換えて使う部分は、<名前> と書く。",
                 "* 正本の文の写しは、1 行の要約と正本の名前にする。",
+                "自分の変更でない違反なら、git fetch origin で取り込み先を新しくしてから、やり直す。",
                 "決まりは skill-rules スキルにある。"] + tail
     else:
         items = ["- 確かめられない: %s:%d %s(%s)" % (u["path"], u["line"], u["text"], u["reason"]) for u in unknown]

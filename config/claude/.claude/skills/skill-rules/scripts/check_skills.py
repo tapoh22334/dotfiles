@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """スキルが決まりに沿っているかを、機械で判定できる範囲で調べる。
 
-  check_skills.py --repo <作業ツリー> --base <枝かコミット> [--head <枝かコミット>] [--skill <名前> …] [--json]
+  check_skills.py --repo <作業ツリー> --base <枝かコミット> [--head <枝かコミット>] [--skill <名前> … | --changed] [--json]
       コミットした内容を基点と比べ、新しい違反と既知の違反に分けて出力する。
+      --changed を付けると、基点と変更後の間で、中のファイルが変わったスキルだけを調べる。
   check_skills.py --installed [--json]
       ~/.claude/skills の全部を調べる。基点とは比べない。
   check_skills.py --table <表のファイル>
@@ -23,7 +24,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.parse
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = "config/claude/.claude"  # リポジトリの中で、~/.claude の実体を置く場所
 GLOSSARY = "guides/glossary.md"
@@ -521,7 +522,8 @@ class Inspection:
                     skill, _, path, _ = self.files[int(hit.group(1))]
                     self.add("避ける表現", skill, self.show(path), int(hit.group(2)), hit.group(3),
                              "用語集の「%s」" % hit.group(4),
-                             "「%s」と書く。語そのものを引用するときは、バッククォートで囲む。" % hit.group(4))
+                             "「%s」と書く。用語集の語と別の対象を指すなら、別の語にする。"
+                             "語そのものを引用するときは、バッククォートで囲む。" % hit.group(4))
             return
         raise CheckError("用語集から用語を 1 件も読めない")
 
@@ -662,6 +664,17 @@ def commit_of(repo, name, message):
     return done.stdout.decode().strip()
 
 
+def changed_skills(repo, base, head):
+    """基点と変更後の間で、ディレクトリの中のファイルが変わったスキルの名前。削除したスキルも含む。"""
+    def paths(*args):
+        return [PurePosixPath(os.fsdecode(p)) for p in git_output(repo, *args).split(b"\0") if p]
+    touched = {folder for path in paths("diff-tree", "-r", "-z", "--name-only", "--no-renames", base, head)
+               for folder in path.parents}
+    return sorted({path.parent.name or repo.name for commit in (base, head)
+                   for path in paths("ls-tree", "-r", "-z", "--name-only", commit)
+                   if path.name == "SKILL.md" and path.parent in touched and not NOT_SKILLS & set(path.parts)})
+
+
 def renamed_skills(repo, base, head, base_side, head_side):
     """改名か移動をしたスキルの、基点のディレクトリから変更後の名前への対応。"""
     fields = git_output(repo, "diff", "--name-status", "-M", "-z", "--diff-filter=R", base, head,
@@ -688,11 +701,17 @@ def check_against_base(args, home, out, tmp):
     base = merge.stdout.decode().strip()
     out.update(base=base, head=head)
     out["skipped"].append({"check": "git の外", "reason": "基点と比べる実行では調べない"})
+    selected = args.skill
+    if args.changed:
+        selected = out["changed"] = changed_skills(repo, base, head)
+        if not selected:
+            out["skipped"].append({"check": "すべての検査", "reason": "変えたスキルがない"})
+            return None, 0
 
     head_side = Side(repo, head, os.path.join(tmp, "head"))
     base_side = Side(repo, base, os.path.join(tmp, "base"))
     renamed = renamed_skills(repo, base, head, base_side, head_side)
-    absent = set(args.skill) - {name for side in (head_side, base_side) for name, _ in side.skills}
+    absent = set(selected) - {name for side in (head_side, base_side) for name, _ in side.skills}
     if absent:
         raise CheckError("リポジトリにないスキルが指定された: " + "、".join(sorted(absent)))
 
@@ -701,12 +720,12 @@ def check_against_base(args, home, out, tmp):
     for side, other in ((head_side, base_side), (base_side, head_side)):
         inputs = Inputs([side] if side is head_side else [side, other], home)
         names = {} if side is head_side else renamed
-        skills = [(n, p) for n, p in side.skills if not args.skill or names.get(p, n) in args.skill]
+        skills = [(n, p) for n, p in side.skills if not selected or names.get(p, n) in selected]
         checked, excluded = split_external(skills, inputs.external)
         inspection = Inspection(World(home, side, other), checked, inputs.public + private, side.show)
         inspection.terms(inputs.glossaries, tmp)
         in_repo = (head_side.root / ROOT / TABLE).is_file()
-        counted = in_repo and not args.skill
+        counted = in_repo and not selected
         if counted:
             stale_rows(inspection, inputs, lambda p: p.relative_to(tmp).as_posix().split("/", 1)[-1], False)
         after = {n: names[p] for n, p in side.skills if p in names}
@@ -781,10 +800,13 @@ def main():
     parser.add_argument("--base", help="取り込み先の枝かコミット")
     parser.add_argument("--head", default="HEAD", help="調べる枝かコミット(既定は HEAD)")
     parser.add_argument("--skill", action="append", default=[], help="調べるスキルの名前。繰り返せる")
+    parser.add_argument("--changed", action="store_true", help="基点から変えたスキルだけを調べる")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
     if args.repo and not args.base:
         parser.error("--repo には --base が要る")
+    if args.changed and (args.skill or not args.repo):
+        parser.error("--changed は --repo と使う。--skill とは一緒に使えない")
     sys.stdout.reconfigure(encoding="utf-8")
     if args.table:
         try:
@@ -794,9 +816,10 @@ def main():
             print("表を読めない: %s" % error)
             return 2
 
-    # 時間切れで止められたときも、例外にして、一時のディレクトリと子のプロセスを片付ける
-    signal.signal(signal.SIGTERM, stopped)
-    out = {"mode": "installed" if args.installed else "base", "base": None, "head": None, "skills": 0, "files": 0,
+    # 時間切れか端末の切断で止められたときも、例外にして、一時のディレクトリと子のプロセスを片付ける
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, stopped)
+    out = {"mode": "installed" if args.installed else "base", "base": None, "head": None, "changed": None, "skills": 0, "files": 0,
            "excluded_external": 0, "tables": ["public"], "skipped": [], "unreadable": [], "unknown": {},
            "unknown_items": [], "source_unverified_rows": 0, "stale_rows": 0, "counts": {kind: {"new": 0, "known": 0} for kind in RULES},
            "violations": [], "error": None}

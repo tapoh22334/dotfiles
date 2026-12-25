@@ -10,6 +10,7 @@ import importlib.util
 import json
 import os
 import re
+import resource
 import shutil
 import signal
 import subprocess
@@ -121,6 +122,7 @@ class DecisionTest(Gate):
                 for part in (kind, "beta/SKILL.md:%d" % line, words, source, "直し方: "):
                     self.assertIn(part, block)
         for part in ("新しい違反 3 件", "バッククォートで囲む", "<名前>", "1 行の要約と正本の名前",
+                     "自分の変更でない違反なら、git fetch origin で取り込み先を新しくしてから、やり直す",
                      git(self.repo, "merge-base", "origin/master", "HEAD")):
             self.assertIn(part, text)
         self.assertNotIn("alpha", text)
@@ -200,6 +202,9 @@ class CommandTest(Gate):
             "cat > a.md <<'EOF'\nIt's a note.\ngh pr create\nEOF\ngh pr view 1",
             "cat <<-EOF | tee a.md\n\tgh pr create\n\tEOF\nls", 'git commit -m "$(cat <<EOF\ngh pr create\nEOF\n)"',
             "gh pr create --help", "gh pr list --search 'pr create'", "grep -rn 'gh pr new' .", "words=(gh pr create)",
+            "gh pr create --dry-run --title t", "f() { gh pr create; }; ls", "f () (gh pr create)",
+            "function f {\n  gh pr create\n}", "function f\n{\n  gh pr create\n}\nls",
+            "f() { if true; then { ls; }; fi; gh pr create; }; ls",
         ]
         times = []
         for command in commands:
@@ -259,12 +264,58 @@ class CommandTest(Gate):
             (ng, "git push 2>&1 | tail -1 && timeout 60 gh pr create > out.txt 2>&1", True),
             (ng, "if true; then gh pr create; fi", True),
             (ng, "gh pr create --base release; gh pr create", True),
+            (ng, "gh pr create --dry-run; gh pr create", True),
+            (ng, "gh pr create --title --dry-run", True),
+            (ng, "gh pr create --dry-run=false", True),
+            (ng, "f() { ls; }; gh pr create", True),
+            (ng, "{ ls; gh pr create; } 2>&1 | tail -1", True),
+            (ng, "if true; then { cd %s; }; fi; gh pr create" % ok, False),
+            (self.work, 'cd wt-ng && cd "$PWD" && gh pr create', True),
+            (ok, 'cd "${PWD}/../wt-ng" && gh pr create', True),
         ]
         for cwd, command, expected in cases:
             with self.subTest(command):
-                stopped, text = self.hook(command, cwd=cwd, env={"WT": str(ng)})
+                stopped, text = self.hook(command, cwd=cwd, env={"WT": str(ng), "PWD": "/"})
                 self.assertEqual(stopped, expected, text)
                 self.assertNotIn(NOT_CHECKED, text)
+
+    def test_head_changes_in_the_same_command(self):
+        """HEAD が PR の作成より前に変わりうるなら、変わる前の HEAD を検査しない。"""
+        ng, ok = self.worktrees()
+        reason = "同じコマンドの中で HEAD が変わるため、検査していない。PR の作成を別のコマンドに分けると検査できる"
+        names = ("commit", "checkout", "switch", "merge", "rebase", "reset", "cherry-pick", "revert", "pull", "am")
+        for command in ["git %s x && gh pr create" % name for name in names] + [
+                "git add -A && git commit -m x && git push && url=$(gh pr create)",
+                "(git commit -m x); gh pr create", "bash -c 'git commit -m x' && gh pr create",
+                "if ! git commit -m x; then ls; fi; gh pr create", 'gh pr create --title "$(git commit -m x)"',
+                "f() { git commit -m x; }; f; gh pr create", "git -c a.b=c commit -m x; gh pr create",
+                "git -C . commit -m x; gh pr create", "cd %s; git -C %s commit -m x; cd -; gh pr create" % (ng, ng),
+                'git -C "$UNKNOWN_DIR" commit -m x; gh pr create', "git -C none commit -m x; gh pr create",
+                "git --git-dir=%s/.git -C %s commit -m x; gh pr create" % (ng, ok),
+                "GIT_DIR=x git -C %s commit -m x; gh pr create" % ok,
+                "git -C %s commit -m x; gh pr create --head feat/ok" % ok]:
+            with self.subTest(command):
+                self.not_checked(reason, command, cwd=ng)
+        for command in ("git -C %s commit -m x; gh pr create" % ok, "(cd %s && git commit -m x); gh pr create" % ok,
+                        "gh pr create && git commit -m x", "git status && git push && gh pr create",
+                        "git log --grep commit; gh pr create", "echo git commit; gh pr create"):
+            with self.subTest(command):
+                self.stopped(command, cwd=ng)
+
+    def test_long_line(self):
+        """解析できない長い 1 行でも、1 秒以内に終わる。ほかの処理の負荷に左右されないように、CPU の時間で測る。"""
+        def used():
+            usage = resource.getrusage(resource.RUSAGE_CHILDREN)
+            return usage.ru_utime + usage.ru_stime
+        for name, command in (("引用符が閉じていない", "echo 'renew " + "gh pr " * 30000),
+                              ("波かっこが閉じていない", 'echo "gh pr renew ' + "${" * 90000),
+                              ("記号の並び", 'echo "gh pr renew ' + "\\a" * 90000)):
+            with self.subTest(name):
+                self.assertGreaterEqual(len(command), 90000)
+                start = used()
+                self.assertEqual(self.run_hook(command).stdout, b"")
+                self.assertLess(used() - start, 1)
+        self.not_checked("コマンドを解析できない", "gh -R synth/cards pr create --title 'x " + "gh pr " * 30000)
 
     def test_the_default_branch_is_main(self):
         git(self.repo, "push", "-q", "origin", "origin/master:refs/heads/main")
@@ -317,7 +368,7 @@ class NotCheckedTest(Gate):
     def test_unrelated_history(self):
         git(self.repo, "checkout", "-q", "--orphan", "alone")
         commit(self.repo)
-        self.not_checked("基点を求められない")
+        self.not_checked("merge-base を求められない")
 
     def test_no_head(self):
         self.not_checked("枝がない", "gh pr create --head none")
@@ -400,10 +451,9 @@ class NotCheckedTest(Gate):
 
 class RegistrationTest(Gate):
     def test_limits(self):
-        gate, check = load(GATE), load(CHECK)
+        gate = load(GATE)
         self.assertEqual(gate.LIMIT, 20)
         self.assertLess(gate.LIMIT + gate.GRACE, 30)
-        self.assertEqual(set(gate.NOT_SKILLS), check.NOT_SKILLS)
 
     def test_settings(self):
         config = json.loads(SETTINGS.read_text(encoding="utf-8"))

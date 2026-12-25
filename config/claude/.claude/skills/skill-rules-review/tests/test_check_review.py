@@ -242,6 +242,26 @@ class CheckReview(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertIn("用語集がない", out)
 
+    def test_unfinished_check_is_written_on_the_first_line(self):
+        self.review["check"] = {"exit_code": 2, "head": None, "error": "用語集がない"}
+        code, out = self.run_review()
+        self.assertEqual(code, 0, out)
+        self.assertEqual(out.splitlines()[0], "検査は終わっていない: 用語集がない")
+        self.assertEqual(out.count("検査は終わっていない"), 1)
+        self.drop("SR-02")
+        self.assertEqual(self.assertRefused("SR-02").splitlines()[0], "検査は終わっていない: 用語集がない")
+
+    def test_check_of_another_commit_is_refused(self):
+        self.review["check"]["head"] = self.review["commit"]
+        code, out = self.run_review()
+        self.assertEqual(code, 0, out)
+        for value in ["0" * 40, "", 1]:
+            with self.subTest(value=value):
+                self.review["check"]["head"] = value
+                self.assertRefused("検査したコミット")
+        self.review["check"] = {"exit_code": 2, "head": "0" * 40, "error": "用語集がない"}
+        self.assertRefused("検査したコミット")
+
     def test_check_violation_cannot_be_judged_as_followed(self):
         self.review["check"].update(exit_code=1, violations=[
             {"kind": "避ける表現", "rule": "SR-14", "skill": "alpha", "path": SKILL, "line": 7},
