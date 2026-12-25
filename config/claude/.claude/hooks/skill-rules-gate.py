@@ -24,6 +24,7 @@ MAX_NAMES = 20  # 文に並べるスキルの名前の数
 
 UNKNOWN = "\0"  # 実行するまで値が決まらない部分
 KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "{", "!"}
+ENDS = {"fi", "done", "esac"}  # この語のすぐあとには、区切りなしで } を書ける
 # 別のコマンドの前に置く語と、その語のオプションのうち値を取るもの
 WRAPPERS = {"command": "", "builtin": "", "exec": "a", "nohup": "", "time": "fo", "env": "uCS", "nice": "n",
             "sudo": "ugpChDRT", "timeout": "sk", "xargs": "InPLdsEa"}
@@ -46,7 +47,7 @@ ANSI_QUOTE = re.compile(r"\$'((?:\\[\s\S]|[^'\\])*)'")
 BACKTICKS = re.compile(r"`((?:\\[\s\S]|[^`\\])*)`")
 REDIRECT = re.compile(r"&>>|&>|<<<|<<-|<<|<>|<&|>>|>&|>\||<|>")
 DELIMITER = re.compile(r"[ \t]*((?:'[^']*'|\"[^\"]*\"|\\.|[^\s;&|<>()'\"\\])+)")
-FUNCTION = re.compile(r"(?:function\s+{0}(?:[ \t]*\(\s*\))?|{0}[ \t]*\(\s*\))\s*(\{{(?=\s)|\()".format(r"[^\s;&|<>(){}'\"\\$`=#]+"))
+FUNCTION = re.compile(r"(?:function\s+({0})(?:[ \t]*\(\s*\))?|({0})[ \t]*\(\s*\))\s*(\{{(?=\s)|\()".format(r"[^\s;&|<>(){}'\"\\$`=#]+"))
 # 繰り返しの長さを制限する。制限しないと、長い行で、行の長さの 2 乗の時間がかかる
 MENTION = re.compile(r"\bgh\s[^\n]{0,100}\bpr\s{1,9}(?:create|new)\b")
 
@@ -65,7 +66,8 @@ class Scope(list):
 
 
 class Body(Scope):
-    """関数の定義の本体。"""
+    """関数の定義の本体。呼び出されるまで実行しない。"""
+    name = ""
 
 
 class Scanner:
@@ -88,7 +90,7 @@ class Scanner:
                     # 隣り合う文字列は、ここで一度につなぐ。読むたびにつなぐと、長さの 2 乗の時間がかかる
                     words.append([p for text, parts in itertools.groupby(word, lambda p: isinstance(p, str))
                                   for p in (["".join(parts)] if text else parts)])
-                    start = start and len(words[-1]) == 1 and words[-1][0] in KEYWORDS
+                    start = start and len(words[-1]) == 1 and words[-1][0] in KEYWORDS | ENDS
                 dropped = False
             word = None
 
@@ -105,7 +107,9 @@ class Scanner:
                 function = FUNCTION.match(text, self.at)
                 if function:
                     self.at = function.end()
-                    found.append(Body(self.commands("}" if function.group(1) == "{" else ")")))
+                    body = Body(self.commands("}") if function.group(3) == "{" else [self.commands(")")])
+                    body.name = function.group(1) or function.group(2)
+                    found.append(body)
                     continue
                 if c == "{" and two[1:].isspace():
                     self.at += 1
@@ -241,14 +245,15 @@ class Scanner:
 # ---- PR を作るコマンドと、その対象を探す ----
 
 class State:
-    def __init__(self, cwd, names, previous=None, moved=None):
+    def __init__(self, cwd, names, previous=None, moved=None, functions=()):
+        self.functions = dict(functions)  # 定義した関数の名前と本体
         self.names = names
         self.cwd = previous
         self.go(cwd)
         self.moved = [] if moved is None else moved  # HEAD を変えうる git の場所。かっこの中と外で共有する
 
     def copy(self):
-        return State(self.cwd, dict(self.names), self.previous, self.moved)
+        return State(self.cwd, dict(self.names), self.previous, self.moved, self.functions)
 
     def go(self, cwd):
         """場所を移る。決まらなければ None を渡す。"""
@@ -285,8 +290,7 @@ def walk(scope, state, found):
     """実行される順にコマンドを読み、PR を作るコマンドの Target を found に足す。"""
     for words in scope:
         if isinstance(words, Body):
-            # 本体の PR の作成は対象にしない。本体の git は、定義のあとで呼び出されるものとして扱う
-            walk(words, state.copy(), [])
+            state.functions[words.name] = words
         elif isinstance(words, Scope):
             walk(words, state.copy(), found)
         else:
@@ -317,7 +321,11 @@ def simple(words, state, found):
     # 代入を前に置いたコマンドの引数は、その代入の前の値で展開される
     args = [value(w, state.names) for w in words[at:]]
     name = os.path.basename(args.pop(0))
-    if name == "cd":
+    if name in state.functions:
+        body = state.functions.pop(name)  # 自分を呼び出す関数で、読むのが終わらなくなるのを防ぐ
+        walk(body, state, found)
+        state.functions.setdefault(name, body)
+    elif name == "cd":
         change_directory(args, state)
     elif name in ("pushd", "popd"):
         state.go(None)
@@ -336,6 +344,8 @@ def simple(words, state, found):
         command, place = git_command(args, state.cwd, names)
         if command in MOVES or UNKNOWN in command:
             state.moved.append(place)
+    elif name == "gh" and args[:2] in (["pr", "checkout"], ["pr", "co"]):
+        state.moved.append(state.cwd)
     elif name == "gh":
         target = pull_request(args, state, names)
         if target and target not in found:
@@ -399,7 +409,7 @@ def pull_request(args, state, names):
             rest.append(arg)
     if rest[:1] != ["pr"] or rest[1:2] not in (["create"], ["new"]) or "h" in given or "--help" in given:
         return None
-    if given.get("--dry-run", "false") != "false":  # PR を作らない
+    if given.get("--dry-run", "false") in ("", "1", "t", "T", "true", "TRUE", "True"):  # PR を作らない
         return None
     return Target(state.cwd, given.get("B", ""), given.get("H", ""), given.get("R") or names.get("GH_REPO", ""),
                   tuple(state.moved))

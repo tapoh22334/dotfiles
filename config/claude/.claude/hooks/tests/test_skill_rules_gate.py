@@ -267,7 +267,14 @@ class CommandTest(Gate):
             (ng, "gh pr create --dry-run; gh pr create", True),
             (ng, "gh pr create --title --dry-run", True),
             (ng, "gh pr create --dry-run=false", True),
+            (ng, "gh pr create --dry-run=0", True),
             (ng, "f() { ls; }; gh pr create", True),
+            (ng, 'mk() { gh pr create --title "$1"; }; mk x', True),
+            (ng, "function mk { cd %s && gh pr create; }; mk" % ok, False),
+            (ok, "go() { cd %s; }; go; gh pr create" % ng, True),
+            (ng, "f() { f; gh pr create; }; f", True),
+            (ng, "{ for i in 1; do ls; done }; gh pr create", True),
+            (ng, "{ if true; then ls; fi }; gh pr create", True),
             (ng, "{ ls; gh pr create; } 2>&1 | tail -1", True),
             (ng, "if true; then { cd %s; }; fi; gh pr create" % ok, False),
             (self.work, 'cd wt-ng && cd "$PWD" && gh pr create', True),
@@ -288,6 +295,8 @@ class CommandTest(Gate):
                 "git add -A && git commit -m x && git push && url=$(gh pr create)",
                 "(git commit -m x); gh pr create", "bash -c 'git commit -m x' && gh pr create",
                 "if ! git commit -m x; then ls; fi; gh pr create", 'gh pr create --title "$(git commit -m x)"',
+                "gh pr checkout 3 && gh pr create", "gh pr co 3; gh pr create",
+                "f() { git commit -m x; gh pr create; }; f",
                 "f() { git commit -m x; }; f; gh pr create", "git -c a.b=c commit -m x; gh pr create",
                 "git -C . commit -m x; gh pr create", "cd %s; git -C %s commit -m x; cd -; gh pr create" % (ng, ng),
                 'git -C "$UNKNOWN_DIR" commit -m x; gh pr create', "git -C none commit -m x; gh pr create",
@@ -298,7 +307,8 @@ class CommandTest(Gate):
                 self.not_checked(reason, command, cwd=ng)
         for command in ("git -C %s commit -m x; gh pr create" % ok, "(cd %s && git commit -m x); gh pr create" % ok,
                         "gh pr create && git commit -m x", "git status && git push && gh pr create",
-                        "git log --grep commit; gh pr create", "echo git commit; gh pr create"):
+                        "git log --grep commit; gh pr create", "echo git commit; gh pr create",
+                        "f() { git commit -m x; }; gh pr create"):
             with self.subTest(command):
                 self.stopped(command, cwd=ng)
 
