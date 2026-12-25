@@ -23,7 +23,7 @@ jobs:
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       # 版と、検査するファイルの選び方は、スクリプトの中で固定する。手元でも同じスクリプトを実行する(dotfiles#238)
       - name: Run ShellCheck
@@ -36,7 +36,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -76,7 +76,7 @@ jobs:
   secret-guard:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: setup-secret-guard.sh の回帰テスト
         run: bash scripts/tests/test_setup_secret_guard.sh
 
@@ -84,7 +84,7 @@ jobs:
   issue-session:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: ensure_secret_guard の回帰テスト
         run: bash config/issue-session/tests/test_ensure_secret_guard.sh
 
@@ -92,7 +92,7 @@ jobs:
   github-tickets:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: apply.sh の回帰テスト
         run: bash config/claude/.claude/skills/github-tickets/tests/test_apply.sh
       - name: gh-ci-wait の回帰テスト
@@ -102,7 +102,7 @@ jobs:
   ja-review-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: ja-review-gate.py の回帰テスト
         run: bash config/claude/.claude/hooks/tests/test_ja_review_gate.sh
       # 秘密の値の検査を省くコマンドと、値を表示するコマンドを止めるフックの回帰テスト
@@ -120,7 +120,7 @@ jobs:
   skill-usage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: python3 と zstd があることを確かめる(なければ失敗させ、試験を飛ばさない)
         run: |
           python3 --version
@@ -135,7 +135,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # 指定しないと、PR ではマージの結果のコミットが取得される。push では値が空になり、push されたコミットが取得される
           ref: ${{ github.event.pull_request.head.sha }}
