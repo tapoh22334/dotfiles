@@ -28,6 +28,9 @@ description: Use when an EXISTING instruction artifact — a skill, a CLAUDE.md 
 優先順位は CLAUDE.md > スキル > 既定なので、**古い CLAUDE.md は新しいスキルに黙って
 勝つ**。スキルを足しても CLAUDE.md を直さなければ、その行動は変わらない。
 
+スキルを作る・直す前に、`skill-rules` スキルを読む。置き場・参照・分け方・派生と合成・廃止の決まりはそこにあり、
+このスキルは欠陥の原因と直し方だけを扱う。
+
 ## 手順(1欠陥 = 実物→分類→5-why→形合わせ→実験→最小修正→記録)
 
 ### 1. 失敗の実物を確保する

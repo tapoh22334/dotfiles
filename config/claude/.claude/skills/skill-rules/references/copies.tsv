@@ -1,0 +1,24 @@
+# 写しの検査が使う、公開の正本の表である。1 行に 1 件を、タブで区切った 4 つの列で書く。
+# 列: ID、文字列、正本のパス、除く箇所(「スキルの名前:節の題」をセミコロンで並べる。なければ -)
+# 載せるのは、正本がこのリポジトリにある文字列だけである。普通の語としても使われる文字列は載せない。
+# 正本の文を直したら、この表の文字列も同じ PR で直す。正本にない文字列は、検査が違反として出力する。
+C-01	戻せない判断と、公開してよいかの判断	~/.claude/CLAUDE.md	-
+C-02	お金・契約・法務に関わる判断	~/.claude/CLAUDE.md	-
+C-03	変えたときに作り直す範囲	~/.claude/CLAUDE.md	-
+C-04	推奨が 2 つ以上残る	~/.claude/CLAUDE.md	-
+C-05	上流の分岐点は、一度に 3 件	~/.claude/CLAUDE.md	-
+C-06	質問の形にしない	~/.claude/CLAUDE.md	-
+C-07	見てもらうだけの確認	~/.claude/CLAUDE.md	-
+C-08	CI の結果を見てからマージ	~/.claude/CLAUDE.md	-
+C-09	pending が残るか、チェックが 0 件	~/.claude/CLAUDE.md	-
+C-10	投稿とは別のコマンド	~/.claude/CLAUDE.md	-
+C-11	偶然か繰り返す不備か	~/.claude/CLAUDE.md	-
+C-12	戻せる操作は確認なし	~/.claude/CLAUDE.md	-
+C-13	作業データはマージと同時に削除	~/.claude/CLAUDE.md	-
+C-14	命令行の照合	~/.claude/CLAUDE.md	-
+C-15	作り直せない結果	~/.claude/CLAUDE.md	-
+C-16	本人が成果物を見たかどうか	~/.claude/CLAUDE.md	-
+C-17	小規模な修正や機械的な作業は書かない	~/.claude/CLAUDE.md	-
+C-18	決めかねるなら 3 回	~/.claude/CLAUDE.md	-
+C-19	止まったと判断してよいのは	~/.claude/CLAUDE.md	-
+C-20	途中の失敗が後ろの工程に隠れる	~/.claude/CLAUDE.md	-

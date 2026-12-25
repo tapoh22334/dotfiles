@@ -60,6 +60,8 @@
     "作り方を直す": {
       "intent": "道具そのものを作る・直す。メタな層",
       "skills": {
+        "skill-rules": "スキルの置き場・参照・分け方・廃止の決まりを引く",
+        "skill-rules-review": "スキルを決まりに照らし、反する箇所を原文つきで返す",
         "skill-improver": "実運用で効かなかった指示物を診断して直す",
         "skill-creator": "スキルを新規に作り、評価して反復改善する",
         "claude-md-management": "CLAUDE.md を監査して整える",

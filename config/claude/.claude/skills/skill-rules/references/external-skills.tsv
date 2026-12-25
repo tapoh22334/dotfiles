@@ -1,0 +1,19 @@
+# 検査しない、外部のスキルの一覧である。1 行に 1 本を、名前と理由をタブで区切って書く。
+speckit-analyze	spec-kit の配布物である
+speckit-checklist	spec-kit の配布物である
+speckit-clarify	spec-kit の配布物である
+speckit-constitution	spec-kit の配布物である
+speckit-git-commit	spec-kit の配布物である
+speckit-git-feature	spec-kit の配布物である
+speckit-git-initialize	spec-kit の配布物である
+speckit-git-remote	spec-kit の配布物である
+speckit-git-validate	spec-kit の配布物である
+speckit-implement	spec-kit の配布物である
+speckit-plan	spec-kit の配布物である
+speckit-specify	spec-kit の配布物である
+speckit-tasks	spec-kit の配布物である
+speckit-taskstoissues	spec-kit の配布物である
+copy-editing	外部の公開リポジトリのスキルを、手を加えずに使う
+copywriting	外部の公開リポジトリのスキルを、手を加えずに使う
+product-marketing	外部の公開リポジトリのスキルを、手を加えずに使う
+doc-coauthoring	外部で配布されているスキルを、手を加えずに使う
