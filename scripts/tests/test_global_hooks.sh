@@ -388,7 +388,7 @@ prep_commit "$r" f3.txt "three"
 git -C "$r" push -q origin feat2 >"$OUT" 2>"$ERR"
 rc=$?
 verdict "AC-4 push 先のリモートに既にあるコミットの上に作った新しい枝の最初の push は、終了コード 0 で終わる" "$rc" "exit=$rc"
-# 競合の解消で、push 先に既にある側の行を残したマージも、その行を足した内容として扱わない
+# 競合の解消で、push 先に既にある側の行を残したマージも、その行を追加した内容として扱わない
 r="$TMP/a4k"
 new_repo "$r"
 new_remote "$r" "$TMP/a4k.git"
@@ -478,7 +478,7 @@ git -C "$r" push -q -u origin leak >"$OUT" 2>"$ERR"
 rc=$?
 [ "$rc" -eq 0 ] && [ "$(rec_n pre-push)" = 1 ]
 verdict "AC-6 値を含むコミットを作り直したあとの push は、終了コード 0 で終わる" $? "exit=$rc"
-# マージコミットで足した内容も、push の前に検査する(dotfiles#235)。
+# マージコミットで追加した内容も、push の前に検査する(dotfiles#235)。
 # どの場合も、値はマージコミットだけにあり、マージの親のコミットにはない。
 merge_repo() { # $1 = リポジトリ。main と feat が分かれ、main だけを push したリポジトリを作る。最後に feat に切り替える
   new_repo "$1"
@@ -504,9 +504,9 @@ printf '%s\n' "$SECRET_LINE" >>"$r/theirs.txt"
 git -C "$r" add theirs.txt
 nohook -C "$r" commit -qm merged
 merge_stopped "$r" 2
-verdict "AC-6 競合のないマージのコミットに足した値は、push で止まり、リモートに枝ができず、出力に値がない" $? "exit=$rc 親の数+1=$parents"
+verdict "AC-6 競合のないマージのコミットに追加した値は、push で止まり、リモートに枝ができず、出力に値がない" $? "exit=$rc 親の数+1=$parents"
 # --remerge-diff のない古い git でも、検査が実行されないまま push が成功することはない。
-# git は、フックの PATH の先頭に自身の場所を足す。そのため、代わりの git を使うときは、フックを直接実行する
+# git は、フックの PATH の先頭に自身の場所を追加する。そのため、代わりの git を使うときは、フックを直接実行する
 OLDGIT="$TMP/oldgit"
 mkdir -p "$OLDGIT"
 cat >"$OLDGIT/git" <<EOF
@@ -524,7 +524,7 @@ line="refs/heads/feat $(git -C "$r" rev-parse HEAD) refs/heads/feat 000000000000
 (cd "$r" && printf '%s\n' "$line" | PATH="$OLDGIT:$PATH" "$G/pre-push" origin "$r.git" >"$OUT" 2>"$ERR")
 rc=$?
 [ "$rc" -ne 0 ] && no_secret
-verdict "AC-6 --remerge-diff のない git でも、マージのコミットに足した値は止まる" $? "exit=$rc"
+verdict "AC-6 --remerge-diff のない git でも、マージのコミットに追加した値は止まる" $? "exit=$rc"
 # git が成功しても、標準エラーに出力があると、gitleaks は検査をやめ、検出なしで終える
 NOISYGIT="$TMP/noisygit"
 mkdir -p "$NOISYGIT"
@@ -533,13 +533,13 @@ chmod +x "$NOISYGIT/git"
 (cd "$r" && printf '%s\n' "$line" | PATH="$NOISYGIT:$PATH" "$G/pre-push" origin "$r.git" >"$OUT" 2>"$ERR")
 rc=$?
 [ "$rc" -ne 0 ] && no_secret
-verdict "AC-6 --remerge-diff で git が標準エラーに出力するときも、マージのコミットに足した値は止まる" $? "exit=$rc"
+verdict "AC-6 --remerge-diff で git が標準エラーに出力するときも、マージのコミットに追加した値は止まる" $? "exit=$rc"
 # 利用者の設定で、マージの差分の既定の形が変わっていても止まる
 git -C "$r" config log.diffMerges off
 (cd "$r" && printf '%s\n' "$line" | PATH="$OLDGIT:$PATH" "$G/pre-push" origin "$r.git" >"$OUT" 2>"$ERR")
 rc=$?
 [ "$rc" -ne 0 ] && no_secret
-verdict "AC-6 log.diffMerges の設定があり、--remerge-diff のない git でも、マージのコミットに足した値は止まる" $? "exit=$rc"
+verdict "AC-6 log.diffMerges の設定があり、--remerge-diff のない git でも、マージのコミットに追加した値は止まる" $? "exit=$rc"
 r="$TMP/a6c"
 merge_repo "$r"
 prep_commit "$r" theirs.txt "conflict"
@@ -548,7 +548,7 @@ printf '%s\n' "$SECRET_LINE" >"$r/theirs.txt"
 git -C "$r" add theirs.txt
 nohook -C "$r" commit -qm merged
 merge_stopped "$r" 2
-verdict "AC-6 競合の解消で足した値は、push で止まり、リモートに枝ができず、出力に値がない" $? "exit=$rc 親の数+1=$parents"
+verdict "AC-6 競合の解消で追加した値は、push で止まり、リモートに枝ができず、出力に値がない" $? "exit=$rc 親の数+1=$parents"
 r="$TMP/a6o"
 merge_repo "$r"
 git -C "$r" checkout -q -b third main~1
@@ -560,7 +560,30 @@ git -C "$r" add added.txt
 nohook -C "$r" commit -qm merged
 git -C "$r" config log.diffMerges dense-combined
 merge_stopped "$r" 3
-verdict "AC-6 親が 3 つのマージのコミットに足した値は、log.diffMerges の設定があっても、push で止まり、リモートに枝ができず、出力に値がない" $? "exit=$rc 親の数+1=$parents"
+verdict "AC-6 親が 3 つのマージのコミットに追加した値は、log.diffMerges の設定があっても、push で止まり、リモートに枝ができず、出力に値がない" $? "exit=$rc 親の数+1=$parents"
+# --remerge-diff は、利用者のマージドライバを実行する。ドライバが標準入力を読んでも、残りの枝の行が失われない
+r="$TMP/a6s"
+new_repo "$r"
+printf 'base.txt merge=reader\n' >"$r/.gitattributes"
+git -C "$r" add .gitattributes
+nohook -C "$r" commit -qm attributes
+new_remote "$r" "$r.git"
+git -C "$r" config merge.reader.driver 'cat >/dev/null; true'
+git -C "$r" checkout -q -b feat
+prep_commit "$r" base.txt "ours"
+git -C "$r" checkout -q -b zsec main
+prep_commit "$r" s.txt "$SECRET_LINE"
+git -C "$r" checkout -q main
+prep_commit "$r" base.txt "theirs"
+nohook -C "$r" push -q origin main
+git -C "$r" checkout -q feat
+nohook -C "$r" merge -q --no-edit main >/dev/null 2>&1 </dev/null
+gl_reset
+git -C "$r" push -q origin feat zsec >"$OUT" 2>"$ERR"
+rc=$?
+[ "$(git -C "$r" rev-list --count --merges feat)" = 1 ] && [ "$rc" -ne 0 ] && [ "$(gl_n)" = 2 ] &&
+  [ -z "$(git -C "$r" ls-remote origin refs/heads/zsec)" ]
+verdict "AC-6 マージドライバが標準入力を読んでも、同時に push したほかの枝の値は止まる" $? "exit=$rc 検査の回数=$(gl_n)"
 # 別のリモートにだけあるコミットは、push 先にないため、検査する。up と upstream は、名前の先頭が同じリモートである
 r="$TMP/a6r"
 new_repo "$r"
