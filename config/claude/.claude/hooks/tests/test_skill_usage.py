@@ -800,7 +800,9 @@ class SettingsTest(Base):
         self.assertEqual(cfg["PreToolUse"], [{"matcher": "Bash", "hooks": [
             {"type": "command", "command": "python3 $HOME/.claude/hooks/ja-review-gate.py", "timeout": 10},
             {"type": "command", "timeout": 10, "command":
-             'if [ -f "$HOME/.claude/hooks/secret-guard.py" ]; then python3 "$HOME/.claude/hooks/secret-guard.py"; fi'}]}])
+             'if [ -f "$HOME/.claude/hooks/secret-guard.py" ]; then python3 "$HOME/.claude/hooks/secret-guard.py"; fi'},
+            {"type": "command", "timeout": 30, "command":
+             'if [ -f "$HOME/.claude/hooks/skill-rules-gate.py" ]; then python3 "$HOME/.claude/hooks/skill-rules-gate.py"; fi'}]}])
         self.assertEqual(cfg["SessionEnd"], [{"matcher": "", "hooks": [
             {"type": "command", "command": "$HOME/.claude/hooks/archive-transcripts.sh", "timeout": 10}]}])
         self.assertEqual(len(cfg["Notification"]), 1)

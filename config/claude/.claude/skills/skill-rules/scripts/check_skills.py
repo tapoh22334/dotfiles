@@ -320,7 +320,7 @@ class Inspection:
         self.world = world
         self.show = show
         self.violations = []
-        self.unknown = []  # (理由, パス, 行, 文字列)
+        self.unknown = []  # (理由, パス, 行, 文字列, スキルの名前)
         self.unreadable = []
         self.files = []  # (スキルの名前, スキルのディレクトリ, パス, 文書)
         self.unverified = 0
@@ -407,7 +407,7 @@ class Inspection:
         def judge(position, text, status, paths, title):
             number = document.line_at(position)
             if status not in (OK, MISSING):
-                self.unknown.append((status, self.show(path), number, text))
+                self.unknown.append((status, self.show(path), number, text, skill))
                 return
             if status == OK:
                 targets = [p / "SKILL.md" if p.is_dir() else p for p in paths]
@@ -616,6 +616,7 @@ def stale_rows(inspection, inputs, shown, private):
 
 
 def not_counted(out, count):
+    out["stale_rows"] = count
     if count:
         out["skipped"].append({"check": "正本にない行",
                                "reason": "この実行では違反に数えず、件数だけを出力する(%d 件)" % count})
@@ -624,7 +625,9 @@ def not_counted(out, count):
 def report(out, inspection, checked, excluded):
     out.update(skills=len(checked), files=len(inspection.files), excluded_external=excluded,
                unreadable=inspection.unreadable, source_unverified_rows=inspection.unverified,
-               unknown=dict(sorted(collections.Counter(u[0] for u in inspection.unknown).items())))
+               unknown=dict(sorted(collections.Counter(u[0] for u in inspection.unknown).items())),
+               unknown_items=[{"skill": skill, "path": path, "line": line, "text": text, "reason": reason}
+                              for reason, path, line, text, skill in inspection.unknown])
     order = sorted(inspection.violations, key=lambda v: (v["status"] != "new", v["path"], v["line"], v["kind"], v["text"]))
     out["violations"] = [{k: v for k, v in violation.items() if k != "key"} for violation in order]
 
@@ -761,7 +764,7 @@ def as_text(out, inspection):
         lines += ["", "## 確かめられないもの(違反ではない)"]
         for reason, count in out["unknown"].items():
             lines.append("- %s: %d" % (reason, count))
-            lines += ["    %s:%d %s" % u[1:] for u in inspection.unknown if u[0] == reason]
+            lines += ["    %s:%d %s" % u[1:4] for u in inspection.unknown if u[0] == reason]
     return "\n".join(lines)
 
 
@@ -795,7 +798,7 @@ def main():
     signal.signal(signal.SIGTERM, stopped)
     out = {"mode": "installed" if args.installed else "base", "base": None, "head": None, "skills": 0, "files": 0,
            "excluded_external": 0, "tables": ["public"], "skipped": [], "unreadable": [], "unknown": {},
-           "source_unverified_rows": 0, "counts": {kind: {"new": 0, "known": 0} for kind in RULES},
+           "unknown_items": [], "source_unverified_rows": 0, "stale_rows": 0, "counts": {kind: {"new": 0, "known": 0} for kind in RULES},
            "violations": [], "error": None}
     home = Path(os.path.expanduser("~"))
     inspection = None

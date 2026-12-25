@@ -231,13 +231,18 @@ class ReferenceTest(Sample):
             ("ref-section-link", "[箱](../alpha/references/box.md) の「ない題」を読む。", {}),
             ("ref-skill-file", "`~/.claude/skills/alpha/references/none.md` を読む。", {}),
         ]
+        # 1 件ずつ検査を実行すると時間がかかるため、空行で区切って 1 つの文書に並べ、行の番号で見分ける
+        files, places = {"skills/beta/SKILL.md": BETA}, []
         for name, line, extra in cases:
-            self.branch(dict({"skills/beta/SKILL.md": BETA + line + "\n"}, **extra))
-            for home in self.both_homes():
-                with self.subTest(name, home=home.name):
-                    out = self.check(1, home=home)
-                    self.assert_new(out, "参照先", ["beta/SKILL.md:14"])
-                    self.assertEqual(out["unknown"], {})
+            places.append("beta/SKILL.md:%d" % (files["skills/beta/SKILL.md"].count("\n") + 1))
+            files["skills/beta/SKILL.md"] += line + "\n\n"
+            files.update(extra)
+        self.branch(files)
+        for home in self.both_homes():
+            with self.subTest(home=home.name):
+                out = self.check(1, home=home)
+                self.assert_new(out, "参照先", places)
+                self.assertEqual(out["unknown"], {})
 
     def test_correct(self):
         code = "```text\n`references/none.md` を読む。\n[箱](none.md)\n```"
@@ -259,13 +264,14 @@ class ReferenceTest(Sample):
             ("ref-ok-skip", "`[箱](none.md)` と `alpha の「ない題」` は書き方の例である。"),
             ("ref-ok-skip", code),
         ]
-        for name, line in cases:
-            self.branch({"skills/beta/SKILL.md": BETA + line + "\n", "guides/new.md": "# 新しい文書\n"})
-            for home in self.both_homes():
-                with self.subTest(name, line=line, home=home.name):
-                    out = self.check(0, home=home)
-                    self.assert_new(out, "参照先", [])
-                    self.assertEqual(out["unknown"], {})
+        # 1 件ずつ検査を実行すると時間がかかるため、空行で区切って 1 つの文書に並べる。違反があれば、行の番号が出る
+        body = "".join(line + "\n\n" for _, line in cases)
+        self.branch({"skills/beta/SKILL.md": BETA + body, "guides/new.md": "# 新しい文書\n"})
+        for home in self.both_homes():
+            with self.subTest(home=home.name):
+                out = self.check(0, home=home)
+                self.assert_new(out, "参照先", [])
+                self.assertEqual(out["unknown_items"], [])
 
     def test_deleted(self):
         gamma = {"skills/gamma/SKILL.md": "---\nname: gamma\n---\n# gamma\n\n紙を折る。\n"}
@@ -306,6 +312,9 @@ class ReferenceTest(Sample):
                 out = self.check(0, home=home)
                 self.assert_new(out, "参照先", [])
                 self.assertEqual(out["unknown"], {reason: 1})
+                self.assertEqual(out["unknown_items"], [
+                    {"skill": "beta", "path": ROOT + "/skills/beta/SKILL.md", "line": 14,
+                     "text": re.search(r"`(.+?)`", line).group(1), "reason": reason}])
 
     def test_path_of_an_owner_out_of_sight(self):
         # 持ち主の名前がパスの直前にあり、それが見えないスキルかほかの道具なら、自分のディレクトリでは判定しない
@@ -372,8 +381,10 @@ class CopyTest(Sample):
         out = self.check(1)
         self.assertEqual(self.places(out, "正本にない行"), ["skill-rules/references/copies.tsv:2"])
         self.assertEqual(out["counts"]["写し"], {"new": 0, "known": 0})
+        self.assertEqual(out["stale_rows"], 0)  # 違反に数えたものは、ここに入れない
         out = self.check(0, "--skill", "beta")
         self.assertEqual(out["counts"]["正本にない行"], {"new": 0, "known": 0})
+        self.assertEqual(out["stale_rows"], 1)
         self.assertIn("1 件", [s["reason"] for s in out["skipped"] if s["check"] == "正本にない行"][0])
         self.branch({"CLAUDE.md": changed, TABLE_PATH: TABLE.replace("毎朝", "毎晩")})
         self.assert_new(self.check(0), "正本にない行", [])
@@ -696,8 +707,8 @@ class OutputTest(Sample):
         self.branch({"/README.md": "# 直した\n"})
         out = self.check(0)
         self.assertEqual(set(out), {"mode", "base", "head", "skills", "files", "excluded_external", "tables",
-                                    "skipped", "unreadable", "unknown", "source_unverified_rows", "counts",
-                                    "violations", "error"})
+                                    "skipped", "unreadable", "unknown", "unknown_items", "source_unverified_rows",
+                                    "stale_rows", "counts", "violations", "error"})
         self.assertEqual(set(out["counts"]), {"写し", "参照先", "避ける表現", "git の外", "正本にない行"})
         self.assertEqual(set(out["violations"][0]), {"kind", "rule", "skill", "path", "line", "text", "source",
                                                      "fix", "status", "group_added", "private"})
