@@ -15,7 +15,7 @@ term once with care and then reuse it instead of re-deciding it each time.
 | Level | File | Holds |
 |---|---|---|
 | Project | the project's existing glossary if it has one, else `docs/glossary.md` | terms of this project's domain |
-| User | `~/.claude/glossary.md` | terms the user uses with the same meaning in every project |
+| User | `~/.claude/guides/glossary.md` | terms the user uses with the same meaning in every project |
 
 A term goes in exactly one of them. Put it at user level only when it means the
 same thing across projects (the user's own working vocabulary, for example the
@@ -121,7 +121,7 @@ python3 ~/.claude/skills/glossary/scripts/check_terms.py [--glossary FILE ...] P
 ```
 
 Without `--glossary` it reads `docs/glossary.md` (if present) and
-`~/.claude/glossary.md`. It prints `<file>:<line> 「避ける表現」→「用語」` for
+`~/.claude/guides/glossary.md`. It prints `<file>:<line> 「避ける表現」→「用語」` for
 each hit in Markdown and text files under PATH, skipping code blocks, inline
 code and the glossary files themselves, and exits 1 when anything is found.
 Hits are candidates: read each in context before replacing, since a word can be

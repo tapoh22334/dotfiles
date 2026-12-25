@@ -88,7 +88,7 @@ def main():
     ap.add_argument("paths", nargs="+")
     args = ap.parse_args()
     gl = args.glossary or [
-        g for g in ("docs/glossary.md", os.path.expanduser("~/.claude/glossary.md"))
+        g for g in ("docs/glossary.md", os.path.expanduser("~/.claude/guides/glossary.md"))
         if os.path.isfile(g)
     ]
     if not gl:

@@ -23,6 +23,13 @@ Issue・PR・コメント・研究の報告では、フックが、ja-review を
 記録のあとで本文を変えたら、もう一度レビューし、記録する。
 フックの対象のコマンドと、止まったときの扱いは、`~/.claude/guides/ja-review-gate.md` にある。フックに止められたときに読む。
 
+## 用語は共通の用語集に合わせる
+
+どのプロジェクトでも同じ意味で使う語は、`~/.claude/guides/glossary.md` で定義している。文書・スキル・Issue・コメントを
+書く前に読み、定義された語を使う。語を足す・直すときは glossary スキルに従う。
+
+「本人」は、このシステムの持ち主で、仕事を頼み、判断し、成果物を見る人を指す。「利用者」は、作る製品やページを使う人だけに使う。
+
 ## タスク管理は GitHub Issues + GitHub Projects
 
 タスク・保留判断・アイデアは GitHub Issues で管理し、Project「All Work」
@@ -250,4 +257,5 @@ Bash の時間切れなどでバックグラウンドに移ったコマンドは
 ## 必要なときに読むファイル
 
 場面が限られる手順は、`~/.claude/guides/` のファイルにある。この文書の各節に、いつ読むかを書いた。
+auto mode で Agent などを呼び出すとき、`.claude` の下に書くとき、スクリプトの全体が拒否されたときは、`~/.claude/guides/auto-mode-scripts.md` を読む。
 `~/.claude/guides/` がないマシンでは、`~/.dotfiles/config/claude/.claude/guides/` の同じ名前のファイルを読む。
