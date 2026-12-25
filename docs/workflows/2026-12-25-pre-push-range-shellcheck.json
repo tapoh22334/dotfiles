@@ -1,0 +1,155 @@
+{
+  "id": "2026-12-25-pre-push-range-shellcheck",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/238",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "minor": false,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": true,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "dotfiles#238 の 2 つの不備を直す。(1) .githooks/pre-push は、既にある枝への push の範囲を remote_sha..local_sha にする(27 行目)。master を取り込むか rebase したあとの push で、公開済みの master のコミットまで検査し、上限の 200,000 バイトを超えて止まる。(2) .github/workflows/main.yml の ludeeus/action-shellcheck@master は、版の指定がなく stable(2026-12-25 の CI の記録では 0.12.0)を使う。手元は 0.9.0 である。bug=true の証拠: 提案箱に同じ不具合が 3 回と 1 回記録されている。heavy=false の証拠: 検査の範囲を直すことと、CI の step の中身を手元でも実行できるスクリプトに移すことで、既にある検査(ShellCheck と push の前の検査)を、決まりのとおりに動かす変更である。parts.json の heavy は「既にある決まりを守らせる検査の追加は数えない」とする。画面・モードは増えない。minor=false の証拠: 文書だけの直しではなく、範囲の作り方に設計の選択が残る。installed=false の証拠: .githooks はリポジトリの中のフックで、~/.dotfiles への git pull のほかに導入の手順がない(Issue の完了とする範囲に pull がある)"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "既にある #238 を使う(Project「All Work」に登録済みであることを確かめた)。着手・委譲表・組んだ列を Issue にコメントする。作業は worktree /home/iwase/working/dotfiles-issue238 の枝 issue/238 で進める"
+    },
+    {
+      "part": "systematic-debugging",
+      "why": "一時のリポジトリ(scratchpad)で、master を取り込んだ枝と rebase した枝への push の範囲に、公開済みのコミットが入ることを再現する。あわせて次の 2 つを確かめ、tdd-change に渡す。(a) マージコミットで手を加えた内容が、gitleaks の検査に入るか(今の --log-opts にはマージの差分の指定がなく、AI のレビューの側だけが --cc を使う)。入らなければ、--diff-merges=remerge の出力を gitleaks 8.30.1 が読めるかを確かめる。読めなければ、代わりの指定(first-parent など)で、公開済みの内容を増やさずに検査できるかを調べ、できなければ gitleaks の側は変えずに別の Issue にする。(b) 今の CI の action が検査するファイルの一覧(action の find の条件を手元で実行して得る)。原因を Issue にコメントする(完了のコメントにまとめてよい)"
+    },
+    {
+      "part": "tdd-change",
+      "why": "範囲: scripts/tests/test_pre_push_range.sh を新しく作り、偽の claude と、偽か本物の gitleaks で RED にする。件は、master を取り込んだ枝の push、rebase した枝の強制 push、競合の解消で手を加えた内容が残ること、新しい枝、ほかのリモートにだけあるコミットを除かないこと、pushurl があるリモートと URL を直接指定した push(除外なし)、リモートの側のコミットが手元にない push である。.githooks/pre-push の範囲は、research/history の判断 prepush-scan-excludes-only-push-remote に合わせ、push 先のリモートの枝から到達できるコミットだけを除く(Issue の案の --not --remotes は、非公開のリモートにあるコミットを公開のリモートに push するときに検査しないため、そのままは採らない)。全体のフック(global-githooks/secret-guard-hook)は変えない。ShellCheck: 版(v0.12.0。今の CI が使う版)と sha256 を固定し、検査するファイルの選び方も含む scripts/shellcheck.sh を作り、CI と手元の両方がこれを実行する。対応するのは linux と darwin の x86_64・aarch64 で、ほかの環境ではその旨を出力して失敗で終える。対象のファイルは git ls-files から選ぶ(.git の中のファイルが入らず、worktree でも同じ一覧になる)。対象のファイルの一覧は、今の action の一覧と一致することを確かめる。CI の main.yml は action の step をこのスクリプトに置き換え、test_pre_push_range.sh を実行する step を足す。README の「秘密情報の流出防止」の節に、手元での実行のしかたと、範囲の説明を書き、ja-review(言葉・文体)にかける。scripts/tests/test_global_hooks.sh の全件が通ることを、変更の前後で確かめる"
+    },
+    {
+      "part": "code-review",
+      "why": "code-practice-reviewer に差分を見せ、検査の範囲から未公開のコミットが漏れる場合がないか、マージの内容の扱い、スクリプトの sha256 の検証とキャッシュの扱い、CI の対象のファイルの漏れを、PR の前に確かめる"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。PR の前に、research-history の「セッションの終わりに記録する」で判断を判定し、範囲の決め方の判断(prepush-scan-excludes-only-push-remote の続き)を書くなら同じ PR に入れる。PR の本文に Closes tapoh22334/dotfiles#238、なぜ直すか、完了条件ごとの試験と結果(CI の試験は偽の gitleaks を使うため、本物の gitleaks で実行した結果も。競合の解消の内容が、AI のレビューと gitleaks のどちらの検査に残るかを分けて書く)、compose.py notice の出力を書き、ja-review と stamp のあとで渡す。公開のリポジトリなので、非公開のリポジトリの内容と内部のホスト名を書かない。gh-ci-wait で待ち、チェックが 1 件以上ありどれも pass か skipping であることを確かめてから gh pr merge --delete-branch でマージする(master へのマージはリリースやデプロイを起動しない)。CI の記録で ShellCheck の版が scripts/shellcheck.sh の版と同じことを確かめる。マージのあと ~/.dotfiles で git pull --ff-only を実行し、新しい .githooks/pre-push と scripts/shellcheck.sh が読まれることを確かめる(未コミットの変更には触らず、拒否されたら stash や checkout をせずに止めて報告する)"
+    },
+    {
+      "part": "safe-close",
+      "why": "#238 に PR の URL・結果・判断をコメントし(ja-review と stamp のあと)、auto-run・auto-running のラベルを外す。台帳のファイルを消し、提案箱の振り返りをし、Tower で完了にする。worktree は削除しない(issue-session gc が削除する)"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [
+    {
+      "name": "systematic-debugging",
+      "parts": [
+        "systematic-debugging"
+      ],
+      "what": "原因の仮説を立てて確かめることを繰り返す",
+      "max": 3,
+      "count": 1,
+      "done": true
+    },
+    {
+      "name": "code-review",
+      "parts": [
+        "code-review"
+      ],
+      "what": "PR の前のレビューと修正を繰り返す。1 回目(code-practice-reviewer):high はない。直した指摘は、取得と push の URL が違うリモートの扱い、試験の不足、シェルの判定の漏れである。直さずに限界として記録した指摘は、追跡の枝が古い場合と、親が 3 つ以上のマージである。扱わない指摘は、注釈付きタグのメッセージと、オブジェクトを書けない環境である(どちらも変更前からある)",
+      "max": 2,
+      "count": 1,
+      "done": true
+    }
+  ],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "範囲は PR のマージと、~/.dotfiles への git pull --ff-only での取り込みと確認まで。リリース・配布はしない",
+      "origin": "owner",
+      "commitment": "firm",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/238 の「完了とする範囲」"
+    },
+    {
+      "text": "範囲を local_sha --not --remotes にし、ShellCheck の版を固定して手元でも同じ版を実行できるようにする",
+      "origin": "owner",
+      "commitment": "tentative",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/238 の「直し方の案」(提案箱の解析が書いた案に、所有者が auto-run を付けて実行を頼んだ。案の了承のため仮決めにする)"
+    },
+    {
+      "text": "除くのは、すべてのリモートではなく push 先のリモートにあるコミットだけにする",
+      "origin": "session",
+      "source": "research/history/prepush-scan-excludes-only-push-remote.md"
+    },
+    {
+      "text": "固定する版は、今の CI が使っている 0.12.0 にする",
+      "origin": "session",
+      "source": "master の CI の run 51697959208 の記録"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "README に「公開前の検査」という節はない",
+            "severity": "note",
+            "resolution": "tdd-change の why を「秘密情報の流出防止」に直した"
+          },
+          {
+            "claim": "scripts/shellcheck.sh の対象が、.git の中のフックの有無で手元と CI で食い違いうる",
+            "severity": "note",
+            "resolution": "対象を git ls-files から選ぶと why に書いた"
+          },
+          {
+            "claim": "sha256 の固定が対象とする OS と CPU を書いていない",
+            "severity": "note",
+            "resolution": "linux と darwin の x86_64・aarch64 に対応すると why に書いた"
+          },
+          {
+            "claim": "CI では偽の gitleaks になり、マージの内容が本物の検査に入ることを確かめられない",
+            "severity": "note",
+            "resolution": "本物で実行した結果を PR に書くと ship の why に書いた"
+          },
+          {
+            "claim": "gitleaks の側を変えない場合、完了条件 2 を満たすのは AI のレビューの側だけになる",
+            "severity": "note",
+            "resolution": "どの検査に残るかを PR に分けて書くと ship の why に書いた"
+          },
+          {
+            "claim": "原因を Issue にコメントすることが why にない",
+            "severity": "note",
+            "resolution": "systematic-debugging の why に書いた"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "at_pass": {
+      "at": "2026-12-25T10:06:38+09:00",
+      "head": "eac81713ac8d9268468e379121ec074abbc30db0",
+      "base": "origin/master",
+      "changed": []
+    }
+  }
+}
