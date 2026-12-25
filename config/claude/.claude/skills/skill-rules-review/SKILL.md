@@ -31,12 +31,18 @@ description: >-
 ```bash
 python3 ~/.claude/skills/skill-rules/scripts/check_skills.py --repo <作業ツリー> --base <基点> --skill <名前> --json > <W>/<名前>.check.json
 git -C <作業ツリー> diff <基点>...HEAD -- <スキルのディレクトリ> > <W>/<名前>.diff
-for f in ~/.claude/skills/*/SKILL.md; do awk -v f="$f" 'NR==1{print "## " f; next} /^---$/{exit} {print}' "$f"; done > <W>/skills.txt
+python3 - > <W>/skills.txt <<'EOF'
+import glob, os, re
+for path in sorted(glob.glob(os.path.expanduser("~/.claude/skills/*/SKILL.md"))):
+    head = open(path, encoding="utf-8").read().split("\n---", 1)[0]
+    text = re.sub(r"\s+", " ", head.split("\ndescription:", 1)[-1]).strip(" >|-\"'")
+    print(f"{os.path.basename(os.path.dirname(path))}: {text[:160]}")
+EOF
 ```
 
 - 検査の終了コードは、0 か 1 なら続ける。2 なら、検査を終えられていない。原因を直し、実行し直す。直せなければ、終了コードと理由をレビュアーに渡す。
 - 変えていないスキルでは、差分のファイルを作らない。
-- `skills.txt` は、配置されているスキルの名前と description の一覧である。
+- `skills.txt` は、配置されているスキルの名前と、description の先頭 160 字の一覧である。全文を並べると約 70 KB になり、レビュアーの道具の出力の上限を超え、一部しか届かない。
 
 ### 2. スキルごとに、サブエージェントを 1 つ起動する
 
