@@ -715,13 +715,13 @@ git -C "$r" -c core.hooksPath="$TMP/noisy" push -q origin main >"$OUT" 2>"$ERR"
 rc=$?
 [ "$rc" -ne 0 ] && grep -q -F '検査を実行できなかった' "$ERR" && no_secret
 verdict "AC-25 gitleaks が検査を途中でやめた push は、git が成功していても止まる" $? "exit=$rc"
-# フックの場所が相対パスでも、中継の git が実行される
+# フックの場所が相対パスでも、中継の git が実行される。CDPATH があると、cd が場所を出力する
 r="$TMP/h-relative"
 new_repo "$r"
 new_remote "$r" "$r.git"
 ln -s "$G" "$r/gh"
 prep_commit "$r" f.txt "hello"
-git -C "$r" -c core.hooksPath=gh push -q origin main >"$OUT" 2>"$ERR"
+CDPATH=. git -C "$r" -c core.hooksPath=gh push -q origin main >"$OUT" 2>"$ERR"
 rc=$?
 verdict "AC-4 フックの場所を相対パスで登録しても、値のない push は通る" "$rc" "exit=$rc"
 # push の行を一時ファイルに書けないとき。書けるファイルの大きさを 1024 バイトに制限し、行の途中で失敗させる
