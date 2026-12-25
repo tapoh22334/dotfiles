@@ -1,0 +1,131 @@
+{
+  "id": "2026-12-25-pr-ci-no-pr-trigger",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/237",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "minor": true,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": false,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "guides/pr-ci.md の「チェックが 0 件のとき」を直す。(1) ワークフローが 1 つもないことの確かめ方を、actions/workflows の total_count が 0 であることから、path が .github/workflows/ で始まるワークフローが 0 件であることに変える(Dependabot が自動で作る path が dynamic/ のワークフローが数えられるため)。(2) PR で起動するワークフローがない場合(on が schedule・workflow_dispatch などだけ)を、0 件のままマージしてよい場合に足す。直すのは既にある文書だけで、minor の「既にある文書だけを直す」に当たる。CLAUDE.md の該当の文は「0 件のままマージしてよいのは、そこに書いた場合だけである」で、場合の数も確かめ方も書いていないため、照合だけして変えない見込みである。installed=false は、~/.claude が ~/.dotfiles への symlink で、git pull のほかに導入の手順がないためである。"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#237 は起票済みで、auto-run で起動された。Project「All Work」に載っていることを確かめる。委譲表と組んだ列をコメントする"
+    },
+    {
+      "part": "doc-change",
+      "why": "config/claude/.claude/guides/pr-ci.md の「チェックが 0 件のとき」を直す。場合を 3 つにし(絞り込み・ワークフローのファイルが 1 つもない・PR で起動するワークフローがない)、手元の試験と検査の結果と 0 件の理由を PR に書く条件は 3 つに共通とする。ファイルの有無は、PR の最新のコミットのツリー(git/trees の API)で path が .github/workflows/ で始まるファイルを一覧にして確かめる。Dependabot が自動で作るワークフローはファイルがないため数えられず、PR がワークフローを足す・変える場合も正しく判定できる。3 つ目の場合は、どのファイルの on にも、PR と PR のブランチへの push で起動するイベント(pull_request・pull_request_target・push など)がないことと書き、on を読むコマンドを併記する。on に push か pull_request があり、branches や paths が当たらない場合は、1 つ目の絞り込みに入れる。確かめ方のコマンドを、Dependabot だけのリポジトリ(空になる)、ワークフローのあるリポジトリ(dotfiles。空にならない)、schedule と手動だけのワークフローを持つコミットの 3 つで実行し、文面だけで判定できることを確かめる。CLAUDE.md とガイドのほかの節を照合し、食い違いがあれば直す。保護されたファイルのため tools.Edit を、値をすべて書いたスクリプトで呼ぶ。直した文書を ja-review(言葉・文体)にかける"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。PR の前に research-history の「セッションの終わりに記録する」で判断と目録を判定し、書くものがあれば同じ PR に入れる。PR の本文に Closes tapoh22334/dotfiles#237、完了条件ごとの確認の結果、compose.py notice の出力を書く。公開のリポジトリのため、PR の本文・コミットメッセージ・この PR に入れるファイルのどれにも、非公開のリポジトリの名前と内容を書かない。本文は ja-review と stamp のあとで渡す。CI(.github/workflows/main.yml)を gh-ci-wait で待ち、完了の条件を満たしたら gh pr merge --delete-branch でマージする。master へのマージはリリースやデプロイを起動しない。そのあと ~/.dotfiles で git pull --ff-only を実行し、~/.claude/guides/pr-ci.md から新しい文が読めることを確かめる(~/.dotfiles の未コミットの変更には触らず、拒否されたら止めて報告する)"
+    },
+    {
+      "part": "safe-close",
+      "why": "#237 に結果と判断と PR の URL をコメントし(ja-review と stamp のあと)、auto-run・auto-running のラベルを外す。台帳のファイルを消し、提案箱の振り返りをして、Tower で完了にする。worktree は削除しない(issue-session gc が削除する)"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "2 つの場合とも、手元の試験と検査の結果と 0 件の理由を PR に書けば、チェックが 0 件のままマージしてよい",
+      "origin": "owner",
+      "commitment": "tentative",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/237 の「直し方の案」(提案箱の解析が書いた案に、所有者が auto-run を付けて実行を頼んだ。案の了承のため仮決めにする)"
+    },
+    {
+      "text": "範囲は PR のマージと、~/.dotfiles への git pull --ff-only での取り込みと確認まで。リリース・配布はしない",
+      "origin": "owner",
+      "commitment": "firm",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/237 の「完了とする範囲」"
+    },
+    {
+      "text": "gh-ci-wait の待ち時間は #172 で扱い、ここでは変えない",
+      "origin": "session",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/237 の「直し方の案」の 3 項目"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "revise",
+        "findings": [
+          {
+            "claim": "ワークフローのファイルが非公開のリポジトリの名前を含み、公開リポジトリの PR で公開される(必須の規則に反する)",
+            "severity": "block",
+            "resolution": "doc-change の why から名前を除いた。ship の注意の対象に、コミットメッセージと PR に入れるファイルを足した"
+          },
+          {
+            "claim": "3 つ目の場合を例示で書くと判定が分かれる。push の branches が当たらない場合の分類と、pull_request_target の扱いも要る",
+            "severity": "note",
+            "resolution": "起動しないイベントの条件で書き、絞り込みとの境界を why に書いた"
+          },
+          {
+            "claim": "on をどこで読むかのコマンドと、3 つ目の場合を実例で確かめる手順がない",
+            "severity": "note",
+            "resolution": "コマンドの併記と、schedule と手動だけのコミットでの確認を why に書いた"
+          },
+          {
+            "claim": "actions/workflows の一覧は 30 件で切れ、削除済みのワークフローが残る可能性がある",
+            "severity": "note",
+            "resolution": "PR の最新のコミットのツリーでファイルの有無を確かめる方法に変えた"
+          }
+        ]
+      },
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "枝を切ったあとに取り込む先へワークフローが足されると、最新のコミットのツリーだけでは誤って「1 つもない」と判定する",
+            "severity": "note",
+            "resolution": "PR の最新のコミットと取り込む先のブランチの両方で確かめると書く"
+          },
+          {
+            "claim": "push の branches が PR のブランチを含まない場合が、1 つ目と 3 つ目の両方に当てはまる",
+            "severity": "note",
+            "resolution": "ガイドでは、起動するイベントがあって絞り込みで実行されないものを 1 つ目、起動するイベントがないものを 3 つ目とする"
+          },
+          {
+            "claim": "Issue の案の確かめ方から変えた理由を PR に書き、recursive と truncated の扱いをコマンドに含めるとよい",
+            "severity": "note",
+            "resolution": "ガイドのコマンドに含め、理由を PR の本文に書く"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "at_pass": {
+      "at": "2026-12-25T10:36:29+09:00",
+      "head": "eac81713ac8d9268468e379121ec074abbc30db0",
+      "base": "origin/master",
+      "changed": []
+    }
+  }
+}
