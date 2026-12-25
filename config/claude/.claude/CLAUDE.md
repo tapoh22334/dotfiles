@@ -258,4 +258,5 @@ Bash の時間切れなどでバックグラウンドに移ったコマンドは
 
 場面が限られる手順は、`~/.claude/guides/` のファイルにある。この文書の各節に、いつ読むかを書いた。
 auto mode で Agent などを呼び出すとき、`.claude` の下に書くとき、スクリプトの全体が拒否されたときは、`~/.claude/guides/auto-mode-scripts.md` を読む。
+スキルを作る・直す・分ける・統合する・廃止する前に、`skill-rules` スキルを読む。置き場・参照・分け方などの決まりと、検査のコマンドがある。
 `~/.claude/guides/` がないマシンでは、`~/.dotfiles/config/claude/.claude/guides/` の同じ名前のファイルを読む。

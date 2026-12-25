@@ -127,3 +127,31 @@ jobs:
           command -v zstd
       - name: skill-usage.py の回帰テスト
         run: python3 config/claude/.claude/hooks/tests/test_skill_usage.py
+
+  # スキルの決まりの検査を、PR の先頭のコミットのスキル全体に実行し、基点より増えた違反があれば失敗にする
+  skill-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 指定しないと、PR ではマージの結果のコミットが取得される。push では値が空になり、push されたコミットが取得される
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # 試験が、この step の run の行を取り出して実行する。1 行のままにする
+      - name: PR で増えた違反を調べる
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 config/claude/.claude/skills/skill-rules/scripts/check_skills.py --repo . --base "$BASE_SHA"
+      - name: check_skills.py の回帰テスト
+        run: python3 config/claude/.claude/skills/skill-rules/tests/test_check_skills.py
+      - name: 決まりの文書の試験
+        run: python3 config/claude/.claude/skills/skill-rules/tests/test_rules_doc.py
+      - name: check_review.py の回帰テスト
+        run: python3 config/claude/.claude/skills/skill-rules-review/tests/test_check_review.py
+      - name: skill-rules-gate.py の回帰テスト
+        run: python3 config/claude/.claude/hooks/tests/test_skill_rules_gate.py

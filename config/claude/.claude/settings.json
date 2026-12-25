@@ -27,6 +27,11 @@
             "type": "command",
             "command": "if [ -f \"$HOME/.claude/hooks/secret-guard.py\" ]; then python3 \"$HOME/.claude/hooks/secret-guard.py\"; fi",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "if [ -f \"$HOME/.claude/hooks/skill-rules-gate.py\" ]; then python3 \"$HOME/.claude/hooks/skill-rules-gate.py\"; fi",
+            "timeout": 30
           }
         ]
       }
