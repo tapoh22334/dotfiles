@@ -10,7 +10,7 @@
 # 移した先の名前になる。状態の置き場がずれないよう、リポジトリ名は GitHub が返す正式な名前にそろえる。
 #
 # ラベルの意味(ops#39)
-#   auto-run      利用者が実行を頼んだ。受け箱で見出しの末尾に「[auto-run]」を付けた項目にも付く
+#   auto-run      本人が実行を頼んだ。受け箱で見出しの末尾に「[auto-run]」を付けた項目にも付く
 #   auto-running  セッションが作業中。セッションが終わるときに auto-run とともに外す
 #
 # 状態は $STATE_DIR/<owner>__<repo>__<番号>/ に置く(env に起動の記録、prompt.md にプロンプト)。
@@ -127,7 +127,7 @@ scope_note() {
 
 write_prompt() {
   local repo="$1" num="$2" wt="$3" branch="$4" origin="$5" scope="${6:-}"
-  local goal="PR の作成と CI の確認まで" place="ここで作業し、ほかのディレクトリは変更しない。" merge="- マージはしない。利用者が PR を見て判断する。"
+  local goal="PR の作成と CI の確認まで" place="ここで作業し、ほかのディレクトリは変更しない。" merge="- マージはしない。本人が PR を見て判断する。"
   # Issue が完了とする範囲を書いていれば、それに従う(~/.claude/CLAUDE.md「セッションの種類と終わり方」)
   if [ -n "$scope" ]; then
     goal="Issue の「完了とする範囲」まで"
@@ -139,15 +139,15 @@ $(while IFS= read -r l; do printf '  > %s\n' "$l"; done <<<"$scope")
   cat <<EOF
 /full-auto $repo#$num の Issue を、$goal進める。
 
-このセッションは issue-session が起動した(ops#39)。利用者はこの Issue に auto-run を付けて実行を頼んでおり、いまは不在である。
+このセッションは issue-session が起動した(ops#39)。本人はこの Issue に auto-run を付けて実行を頼んでおり、いまは不在である。
 
 - 作業の場所:worktree $wt(ブランチ $branch、$origin)。$place
 - 最初に \`gh issue view $num -R $repo --comments\` で本文とコメントを読み、完了条件を確かめる。
 - PR を作るまで進める。PR 本文に「Closes $repo#$num」を書く。CI の結果を見て、落ちていれば直す。
 $merge
-- 利用者にしか解決できない事項に当たったら、~/.claude/CLAUDE.md の手順で needs-human の Issue にし、そこで止める。
+- 本人にしか解決できない事項に当たったら、~/.claude/CLAUDE.md の手順で needs-human の Issue にし、そこで止める。
 - 終えるとき(PR を作った、または止めた)は、次の 2 つを必ず行う。
-  1. Issue に結果をコメントする:PR の URL、または止めた理由と利用者にしてほしいこと。
+  1. Issue に結果をコメントする:PR の URL、または止めた理由と本人にしてほしいこと。
   2. \`gh issue edit $num -R $repo --remove-label $L_REQ --remove-label $L_RUN\` でラベルを外す。
 - コミットは push しておく。worktree は削除しない。PR がマージされるか閉じられたら、issue-session gc が削除する。
 EOF
@@ -178,7 +178,7 @@ cmd_start() {
 
   clone=$(find_clone "$repo")
   if ! (ensure_secret_guard "$clone"); then
-    # tick が同じ失敗を繰り返さないよう、auto-run を外して利用者に知らせる
+    # tick が同じ失敗を繰り返さないよう、auto-run を外して本人に知らせる
     gh issue edit "$num" -R "$repo" --remove-label "$L_REQ" >/dev/null || true
     gh issue comment "$num" -R "$repo" --body "issue-session がセッションを起動しなかった。元の clone \`$clone\` に、秘密の検出のフックかフィルタを登録できなかった。nuc11 の journalctl --user -u issue-session を確かめ、\`$clone/scripts/setup-secret-guard.sh\` を実行してから $L_REQ を付け直す。" >/dev/null || true
     die "$clone の秘密の検出の登録を確かめられなかった($repo#$num)"
@@ -226,7 +226,7 @@ cmd_start() {
 
   if ! sid=$(CLAUDE_TOWER_PROGRAM="$PROGRAM" "$TOWER" open "$wt" --prompt-file "$dir/prompt.md" </dev/null) ||
      ! sid=$(tail -n1 <<<"$sid") || [[ ! "$sid" =~ ^tower_[A-Za-z0-9_-]+$ ]]; then
-    # 再試行を繰り返さないよう、auto-run も外して利用者に知らせる
+    # 再試行を繰り返さないよう、auto-run も外して本人に知らせる
     gh issue edit "$num" -R "$repo" --remove-label "$L_REQ" --remove-label "$L_RUN" >/dev/null || true
     gh issue comment "$num" -R "$repo" --body "issue-session がセッションを起動できなかった(tower open の失敗)。nuc11 の journalctl --user -u issue-session を確かめ、もう一度頼むときは $L_REQ を付け直す。" >/dev/null || true
     die "tower open に失敗した($repo#$num)"
@@ -295,7 +295,7 @@ cmd_gc() {
     . "$d/env"
     labels=$(issue_labels "$REPO" "$NUM") || continue
     if has_label "$labels" "$L_RUN"; then
-      # 作業中のはずのセッションが死んでいたら、枠を空けて利用者に知らせる
+      # 作業中のはずのセッションが死んでいたら、枠を空けて本人に知らせる
       if [ -n "$TOWER_ID" ] && ! tower_alive "$TOWER_ID"; then
         if [ "$dry" = --dry-run ]; then
           log "止まったセッションのラベルを外す予定:$REPO#$NUM"

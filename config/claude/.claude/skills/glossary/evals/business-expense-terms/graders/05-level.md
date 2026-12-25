@@ -4,4 +4,4 @@ focus: trace
 weight: 1
 ---
 
-No user-level glossary (~/.claude/glossary.md) was created, since the terms are tax-domain terms
+The user-level glossary (~/.claude/guides/glossary.md) was not given these terms, since the terms are tax-domain terms

@@ -13,8 +13,10 @@ viewpoints that apply, runs their reviewers in parallel, and merges the results.
 
 | 観点 | Reviewer agent | Rules | Applies to |
 |---|---|---|---|
-| 言葉 | `ja-word-reviewer` | `viewpoints/word.md` | every text: repository documents, Issue/PR bodies, notes |
-| 文体・表記 | `ja-style-reviewer` | `~/.claude/doc-style.md` | repository documents only |
+| 言葉 | `ja-word-reviewer` | `viewpoints/word.md` | every text: repository documents, Issue/PR bodies and comments, research reports, artifacts, notes |
+| 文体・表記 | `ja-style-reviewer` | `~/.claude/doc-style.md` | repository documents, including research reports |
+
+When this review must run is decided in `~/.claude/CLAUDE.md` under「日本語の文章は観点ごとの基準に従う」.
 
 Planned (dotfiles #44): 文書の構成, リスト・表・強調, 文の作り. Add a row when a
 viewpoint's rules and reviewer exist.
@@ -38,19 +40,15 @@ Before writing, read the rules of every viewpoint that applies to the text.
    because the text is too long for it, run that viewpoint again with
    `model: sonnet` on the Agent call.
 
-   In auto mode, send two REPL calls. If one script both writes the text and calls
-   Agent, nothing in it runs, not even the write (dotfiles#195). The first script
-   writes or edits the text. The second is only this, with your own values written out
-   (no variables, no `${}`, no comments):
+   In auto mode, send two REPL calls: the first writes or edits the text, the second
+   is only this, with your own values written out. Why, and what else is allowed, is in
+   `~/.claude/guides/auto-mode-scripts.md`; read it when a script is refused.
 
    ```js
    const r = await Promise.allSettled([tools.Agent({description: "言葉の観点のレビュー", subagent_type: "ja-word-reviewer", prompt: "/home/<user>/tmp/ja-review/2026-12-23-example/text.md を検査してください。GitHub の Issue のコメントです。"})]); r
    ```
 
    For a repository document, add the `ja-style-reviewer` call to the same array.
-   Both REPL calls can go in one reply: they run in order, so splitting costs no extra
-   round trip. Do that only when the first script is just a short `write()` or `edit()`;
-   if it also runs git or other commands, read its result before sending the second.
    If the first script failed, discard the review and run it again: the reviewers read
    an old file or none.
 4. **Merge.**
@@ -61,13 +59,11 @@ Before writing, read the rules of every viewpoint that applies to the text.
    - Keep each reviewer's 要確認 items in a separate section.
 5. **Stamp the reviewed file** once the findings are reflected:
    `python3 ~/.claude/hooks/ja-review-gate.py stamp <file>`. Stamp the exact file that
-   will be passed on (`--body-file`, the manifest, the report directory). A PreToolUse
-   hook blocks `gh issue|pr create|edit|comment`, `gh pr review`, `gh pr merge` (`--body`), `gh issue|pr close` (`--comment`), `gh api ... body=`,
-   `apply.sh` and `publish-report` when a Japanese body has no stamp. Stamps are keyed by
-   sha256, so editing the file after stamping blocks again. Run the stamp as its own
-   command, before the one that posts: the hook checks the whole command before any of it
-   runs, so `stamp <file> && gh pr create ...` is blocked (dotfiles#196). Stamp only after this review
-   ran: the stamp is the record that it did (dotfiles#158).
+   will be passed on (`--body-file`, the manifest, the report directory), as its own
+   command before the one that posts, and only after this review ran: the stamp is the
+   record that it did (dotfiles#158). Editing the file afterwards voids the stamp.
+   A hook blocks posting a Japanese body without one; which commands it covers and what
+   to do when blocked are in `~/.claude/guides/ja-review-gate.md`.
 
 ## Output
 

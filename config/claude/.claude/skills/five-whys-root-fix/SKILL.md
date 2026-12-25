@@ -57,9 +57,11 @@ Each "why" must cite evidence, not plausibility. Rules of the walk:
 
 The operational fix alone is what "patching the symptom" means — never stop
 there. If the root cause is instruction text — a CLAUDE.md, a skill, a memory
-file, settings/hooks — hand the preventive fix to the skill-improver skill so it
-gets classified, form-matched, regression-checked and logged; do not patch the
-text ad hoc here. The observability fix is the most commonly skipped and usually the
+file, settings/hooks — put the defect in the improvement box (improvement-box
+skill) instead of patching the text here: one observation cannot tell a chance
+miss from a recurring defect. When the user asked directly for the text to be
+fixed, hand it to the skill-improver skill, which classifies, form-matches,
+regression-checks and logs the change. The observability fix is the most commonly skipped and usually the
 cheapest; it converts a silent failure class into a loud one.
 
 ### 5. Verify each fix empirically

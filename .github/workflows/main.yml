@@ -115,6 +115,8 @@ jobs:
       # 全体の git のフックと導入のスクリプトの回帰テスト。gitleaks がない環境では、代わりのスクリプトで分岐を確かめる
       - name: 全体のフックの回帰テスト
         run: bash scripts/tests/test_global_hooks.sh
+      - name: 用語の揺れを探す check_terms.py の回帰テスト
+        run: bash config/claude/.claude/skills/glossary/tests/test_check_terms.sh
 
   # スキルの利用の記録(フックの受け口・さかのぼり・集計・節点への記入)を、合成した入力で検査する
   skill-usage:

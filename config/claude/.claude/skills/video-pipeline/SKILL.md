@@ -28,6 +28,7 @@ Gate rules:
 - A gate passes or names what to fix. One revision, one re-review; a second fail goes back one layer (production → design, design → planning) or the row is dropped with a line why. Do not show a video that failed its gate unless it tests a question the rules cannot answer, and say so on the item.
 - No layer starts without the gate record of the layer above. The review room accepts no item without its production review (`<batch>/review/<job>.md`; `room_add.py` refuses the batch otherwise).
 - The gate reviewer reads the output and the intent above it, not the producer's reasoning.
+- These gates do not replace the screen review of `design-lenses` (type `video`). Run it on a low-resolution test render plus a few final-quality frames before the final render starts; its 厚さを選ぶ table decides how many reviewers.
 
 ## Feedback routing (after layers 4 and 5)
 
