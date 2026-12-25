@@ -109,7 +109,7 @@ else
   diff=$(git -C . diff -U0 --no-ext-diff --staged . 2>"$giterr")
 fi
 if [ -s "$giterr" ]; then
-  echo "fake-gitleaks: git が標準エラーに出力したため、検査をやめた" >&2
+  echo "fake-gitleaks: git が標準エラーに出力したため、検査をやめた(stderr is not empty)" >&2
   exit 0
 fi
 

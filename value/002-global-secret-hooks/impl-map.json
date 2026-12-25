@@ -565,14 +565,16 @@
       ],
       "verified_by": [
         "scripts/tests/test_global_hooks.sh の AC-25 の件(4 件。読めない設定、TOML でない設定、時間のかかる検査)",
-        "scripts/tests/test_global_hooks.sh の件「AC-6 値を含む push は、git の設定が検査を妨げる条件(…)でも止まり、出力に値がない」(条件ごとに 1 件。9 件)",
-        "scripts/tests/test_global_hooks.sh の件「AC-1 値を含むコミットは、git の設定が検査を妨げる条件(…)でも止まり、出力に値がない」(条件ごとに 1 件。8 件)",
-        "scripts/tests/test_global_hooks.sh の件「AC-4 値のない push は、検査を続けられる条件(…)では通る」(条件ごとに 1 件。8 件)",
+        "scripts/tests/test_global_hooks.sh の件「AC-6 値を含む push は、git の設定が検査を妨げる条件(…)でも止まり、出力に値がない」(条件ごとに 1 件。12 件)",
+        "scripts/tests/test_global_hooks.sh の件「AC-1 値を含むコミットは、git の設定が検査を妨げる条件(…)でも止まり、出力に値がない」(条件ごとに 1 件。11 件)",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 値のない push は、検査を続けられる条件(…)では通る」(条件ごとに 1 件。11 件)",
         "scripts/tests/test_global_hooks.sh の件「AC-25 git が失敗して検査を実行できない push は、値がなくても止まり、標準エラーに理由と対処が出る」",
         "scripts/tests/test_global_hooks.sh の件「AC-25 git が失敗して検査を実行できないコミットは、値がなくても止まり、標準エラーに理由が出る」",
         "scripts/tests/test_global_hooks.sh の件「AC-25 検査が実行されたことを確かめられない push は、値がなくても止まる」",
         "scripts/tests/test_global_hooks.sh の件「AC-25 push の行を一時ファイルに書けないと、push は止まり、標準エラーに理由が出る」",
-        "scripts/tests/test_global_hooks.sh の件「AC-3 diff.noprefix の設定があっても、.secrets/ の下のファイルの push は止まる」"
+        "scripts/tests/test_global_hooks.sh の件「AC-3 diff.noprefix の設定があっても、.secrets/ の下のファイルの push は止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-25 gitleaks が検査を途中でやめた push は、git が成功していても止まる」",
+        "scripts/tests/test_global_hooks.sh の件「AC-4 フックの場所を相対パスで登録しても、値のない push は通る」"
       ]
     },
     "REQ-002-049": {

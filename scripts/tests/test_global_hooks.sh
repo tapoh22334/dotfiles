@@ -601,6 +601,10 @@ hard_setup() { # $1 = リポジトリ, $2 = 条件の名前。設定を書く。
   hard_env=""
   case "$2" in
     trace) hard_env="GIT_TRACE=1" ;;
+    # 中継のスクリプトを実行する bash 自身が、標準エラーに出力する条件である
+    locale) hard_env="LC_ALL=xx_XX.UTF-8" ;;
+    xtrace) hard_env="SHELLOPTS=xtrace" ;;
+    bash-env) hard_env="BASH_ENV=$TMP/noisy-env" ;;
     textconv-missing) git -C "$1" config diff.conv.textconv /nonexistent/textconv ;;
     textconv-changes) git -C "$1" config diff.conv.textconv 'echo converted; true' ;;
     algorithm) git -C "$1" config diff.algorithm bogus ;;
@@ -622,7 +626,8 @@ hard_push() { # $1 = リポジトリ
   # shellcheck disable=SC2086  # 空なら、引数にしない
   env $hard_env git -C "$1" push -q origin feat >"$OUT" 2>"$ERR"
 }
-HARD="trace textconv-missing textconv-changes algorithm order-file color-ui color-diff big-file show-root"
+echo 'echo noisy >&2' >"$TMP/noisy-env"
+HARD="trace locale xtrace bash-env textconv-missing textconv-changes algorithm order-file color-ui color-diff big-file show-root"
 for c in $HARD; do
   r="$TMP/h1-$c"
   hard_repo "$r" "$SECRET_LINE"
@@ -695,6 +700,30 @@ git -C "$r" -c core.hooksPath="$TMP/norelay" push -q origin main >"$OUT" 2>"$ERR
 rc=$?
 [ "$rc" -ne 0 ] && grep -q -F '検査を実行できなかった' "$ERR"
 verdict "AC-25 検査が実行されたことを確かめられない push は、値がなくても止まる" $? "exit=$rc"
+# 中継のスクリプトが標準エラーに出力すると、gitleaks は検査をやめる。git の終了コードは 0 である
+r="$TMP/h-noisy"
+cp -RP "$G" "$TMP/noisy"
+{
+  echo '#!/usr/bin/env bash'
+  echo 'echo noisy >&2'
+  tail -n +2 "$G/scan-git/git"
+} >"$TMP/noisy/scan-git/git"
+new_repo "$r"
+new_remote "$r" "$r.git"
+prep_commit "$r" f.txt "$SECRET_LINE"
+git -C "$r" -c core.hooksPath="$TMP/noisy" push -q origin main >"$OUT" 2>"$ERR"
+rc=$?
+[ "$rc" -ne 0 ] && grep -q -F '検査を実行できなかった' "$ERR" && no_secret
+verdict "AC-25 gitleaks が検査を途中でやめた push は、git が成功していても止まる" $? "exit=$rc"
+# フックの場所が相対パスでも、中継の git が実行される
+r="$TMP/h-relative"
+new_repo "$r"
+new_remote "$r" "$r.git"
+ln -s "$G" "$r/gh"
+prep_commit "$r" f.txt "hello"
+git -C "$r" -c core.hooksPath=gh push -q origin main >"$OUT" 2>"$ERR"
+rc=$?
+verdict "AC-4 フックの場所を相対パスで登録しても、値のない push は通る" "$rc" "exit=$rc"
 # push の行を一時ファイルに書けないとき。書けるファイルの大きさを 1024 バイトに制限し、行の途中で失敗させる
 r="$TMP/h-full"
 new_repo "$r"

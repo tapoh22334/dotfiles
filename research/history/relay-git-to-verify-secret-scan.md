@@ -15,7 +15,7 @@ sources: ["https://github.com/tapoh22334/dotfiles/issues/242", "value/002-global
 決めたこと:
 
 - gitleaks がコマンドを探す場所の先頭に、git を中継するスクリプトを置く。差分の形と内容に影響する設定を固定し、git の終了コードを記録する。
-- 記録が 0 でないか、記録がなければ、検出がなくても、コミットと push を止める。
+- 記録が 0 でないか、記録がないか、gitleaks が検査を途中でやめたと出力していれば、検出がなくても、コミットと push を止める。
 - git が標準エラーに出力しただけでは止めない。標準エラーを gitleaks に渡さないため、検査は最後まで実行される。
 
 なぜ: gitleaks の終了コードでは、検出なしと、検査が実行されなかったことを区別できない(`gitleaks-exits-zero-without-scanning`)。
