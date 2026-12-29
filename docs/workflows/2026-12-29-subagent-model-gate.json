@@ -1,0 +1,154 @@
+{
+  "id": "2026-12-29-subagent-model-gate",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/250",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "minor": false,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": false,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "モデルの指定がないサブエージェントの起動を、PreToolUse のフックで理由を返して差し戻す。守らせる決まりは config/claude/.claude/CLAUDE.md の「サブエージェントのモデルは毎回指定する」に既にあり(PR #251)、既にある決まりを守らせる検査の追加のため heavy=false とする。minor の条件(文書だけ・判断の反映だけ)には、どの起動を止めるかの設計が残るため当たらない。tech_unknowns=false は、同じリポジトリに PreToolUse の差し戻しのフックが 3 つ(ja-review-gate.py・secret-guard.py・skill-rules-gate.py)あり、REPL からの起動で実行されるかだけを spike で確かめるためである。installed=false は、~/.claude が ~/.dotfiles への symlink で、git pull のほかに導入の手順がないためである。observed_metrics=false は、Issue が求めるのが割合を比べる方法で、割合の値ではないためである。集計のサブコマンドは、完了条件の「比べる方法」を満たす補助の手順で、新しい機能を約束するものではない。"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#250 は起票済みで、Project「All Work」に載っていることを確かめた。委譲表と試作の問いをコメントする"
+    },
+    {
+      "part": "spike",
+      "why": "サブエージェントの起動(直接と、REPL のスクリプトの中から)で PreToolUse のフックが実行され、理由が届くかを確かめる。REPL から実行されなければ方式を選び直す",
+      "spike": {
+        "question": "PreToolUse のフックは、直接の起動と REPL のスクリプトからの起動の両方で実行され、差し戻しの理由がセッションに届き、モデルを指定して起動し直されるか",
+        "place": "~/tmp/spike-subagent-model-gate/",
+        "result": "https://github.com/tapoh22334/dotfiles/issues/250 の完了のコメントに書く。直接の起動ではフックが実行され、理由が届き、sonnet を指定して起動し直された(Claude Code 2.1.358)。REPL のスクリプトの中の Bash では、既存の PreToolUse のフックが実行されることを確かめた。REPL からの Agent は、取り込んだあとに確かめる"
+      }
+    },
+    {
+      "part": "tdd-change",
+      "why": "失敗する試験を先に書き、config/claude/.claude/hooks/subagent-model-gate.py と settings.json の PreToolUse の 1 項を作る。止めるのは、model の指定がなく、かつ、親のモデルを継ぐと分かる起動だけである(種類の省略・general-purpose などの組み込み・定義のファイルに model がないか inherit のもの)。定義で model が決まっているもの(haiku の ja-word-reviewer など)、組み込みで既定のモデルを持つもの、種類が分からないものは通す。定義は、作業中の場所から上の .claude/agents、~/.claude/agents、導入済みのプラグインの順に探す。フックが失敗したとき(壊れた入力・例外・ファイルがない)は止めない。理由の文は CLAUDE.md の節を指す。導入の前後で割合を比べる集計(サブエージェントの meta.json の modelNotNamed を日付の範囲で、止める対象と、定義か組み込みでモデルが決まるものに分けて数える)を、同じスクリプトのサブコマンドに置く。CI に試験を足す。claude -p の実際のセッションで、差し戻しと起動し直し、定義で決まるエージェントが通ること、フックが失敗しても起動が通ることを確かめる。README に 1 節を足し、ja-review にかける"
+    },
+    {
+      "part": "code-review",
+      "why": "PR の前に、code-practice-reviewer を model: opus で起動してレビューさせ、確かめた指摘を直す"
+    },
+    {
+      "part": "ship",
+      "why": "どの起動を止めるかの判断を research/history/ に書き、同じ PR に入れる。PR の本文に Closes、完了条件ごとの確認の結果、compose.py notice の出力を書く。公開のリポジトリのため、非公開のリポジトリの名前と内容を、PR・コミット・ファイルのどれにも書かない。本文は ja-review と stamp のあとで渡す。CI を gh-ci-wait で待ち、完了の条件を満たしたら gh pr merge --delete-branch でマージする。master へのマージはリリースやデプロイを起動しない。そのあと ~/.dotfiles に git pull --ff-only で取り込む(settings.json に未コミットの変更があり、拒否される見込みが高い。差分をファイルに控えてから取り込み、model と新しい項の両方が残ることを確かめる)。取り込んだあと、このセッションで、指定のない起動が差し戻され、指定した起動が通ることを確かめる。設定が反映されなければ、新しいセッションで確かめる"
+    },
+    {
+      "part": "safe-close",
+      "why": "#250 に結果・判断・導入前の割合をコメントし(ja-review と stamp のあと)、台帳のファイルを消し、提案箱の振り返りをして、作業ツリーを片付ける"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [
+    {
+      "name": "code-review",
+      "parts": [
+        "code-review"
+      ],
+      "what": "PR の前のレビューと修正を繰り返す",
+      "max": 2,
+      "count": 0
+    }
+  ],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "モデルの指定がない起動を、フックで理由を返して差し戻す",
+      "origin": "owner",
+      "commitment": "tentative",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/250 の「本人の発言」(依頼文も仮決めと書いている)"
+    },
+    {
+      "text": "定義の側でモデルが決まっているエージェントは差し戻さない",
+      "origin": "session",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/250 の「会話の Claude の提案」と完了条件"
+    },
+    {
+      "text": "どのモデルを使うかの決まりは CLAUDE.md の節に従い、変えない",
+      "origin": "owner",
+      "commitment": "tentative",
+      "source": "https://github.com/tapoh22334/dotfiles/pull/251"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "集計が modelNotNamed を数えるだけだと、定義でモデルが決まる起動まで「指定なし」に入り、効果が小さく見える",
+            "severity": "note",
+            "resolution": "止める対象の起動と、定義か組み込みでモデルが決まる起動を分けて数える。判定の関数をフックと集計で共有する"
+          },
+          {
+            "claim": "modelNotNamed と launchedOnNamedModel のどちらの欄もない meta.json の扱いが決まっていない",
+            "severity": "note",
+            "resolution": "model が sonnet などの短い名前であり、指定ありの起動だったため、modelNotNamed がないものは指定ありに数える"
+          },
+          {
+            "claim": "heavy=false の理由が、集計のサブコマンドに触れていない",
+            "severity": "note",
+            "resolution": "case.summary に、集計は完了条件の「比べる方法」を満たす補助で、利用者に約束する機能ではないことを書いた"
+          },
+          {
+            "claim": "組み込みで既定のモデルを持つ種類が挙げられていない",
+            "severity": "note",
+            "resolution": "親のモデルを継ぐ組み込みの種類だけを一覧に持ち、確かめた版と一緒にコードに書く。一覧にない種類は通す"
+          },
+          {
+            "claim": "定義を探す範囲が書かれていない",
+            "severity": "note",
+            "resolution": "作業中の場所から上の .claude/agents、~/.claude/agents、導入済みのプラグインの順に探すと why に書いた"
+          },
+          {
+            "claim": "~/.dotfiles の settings.json に未コミットの変更があり、git pull --ff-only は拒否される見込みが高い",
+            "severity": "note",
+            "resolution": "差分をファイルに控えてから取り込み、model と新しい項の両方が残ることを確かめると why に書いた"
+          },
+          {
+            "claim": "installed=false の理由が弱い",
+            "severity": "note",
+            "resolution": "取り込みと確認は ship の段が受け持つため、性質は変えない"
+          },
+          {
+            "claim": "実行中のセッションに、変えたフックの設定が反映されるかを確かめていない",
+            "severity": "note",
+            "resolution": "反映されなければ、新しいセッションで確かめると why に書いた"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "at_pass": {
+      "at": "2026-12-29T09:05:41+09:00",
+      "head": "2f53b3a788b849b4c99b7ef0c19dbf0cdcabc606",
+      "base": "origin/master",
+      "changed": []
+    }
+  }
+}
