@@ -34,6 +34,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -f \"$HOME/.claude/hooks/subagent-model-gate.py\" ]; then python3 \"$HOME/.claude/hooks/subagent-model-gate.py\"; fi",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
