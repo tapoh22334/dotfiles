@@ -1,11 +1,12 @@
-# PR の CI の待ち方と、チェックが 0 件のときの扱い
+# PR の CI の待ち方と、チェックが 0 件のときの扱いと、マージのコマンド
 
-`~/.claude/CLAUDE.md` の「main への取り込みは PR 経由」から参照する文書である。次のときに、マージの前に読む。
+`~/.claude/CLAUDE.md` の「main への取り込みは PR 経由」から参照する文書である。次のときに読む。
 
 - チェックが 0 件のとき
 - `gh-ci-wait` がないマシンで待つとき
 - 待つコマンドにマージをつなぐとき
 - `gh pr` が GraphQL の上限で失敗したとき
+- マージのコマンドが 0 以外で終わったとき
 
 ## 完了の条件
 
@@ -54,6 +55,30 @@ gh api -H 'Accept: application/vnd.github.raw' "repos/<owner>/<repo>/contents/<�
 
 `actions/workflows` の `total_count` では判定しない。Dependabot を有効にすると、GitHub が自動で作るワークフロー
 (`path` が `dynamic/` で始まる)が数えられ、ファイルがなくても 1 以上になるためである。
+
+## マージのコマンド
+
+```bash
+gh pr merge <PR の番号> -R <owner>/<repo> --merge --delete-branch
+```
+
+- `-R` を省かない。省くと、gh はマージのあとに、手元の作業ツリーを取り込む先のブランチに切り替え、手元の head ブランチを
+  削除する。取り込む先のブランチを別の worktree が使っていると、この切り替えが
+  `fatal: 'main' is already used by worktree` で失敗する。マージは済んでいるのに終了コードは 1 になり、remote の head ブランチが
+  残ることがある。`-R` を付けると、gh は手元のブランチを変更せず、マージと remote の head ブランチの削除だけを実行する。
+- `-R` を付けるときは、PR の番号か URL を必ず指定する。
+- マージコミットを禁じたリポジトリでは、`--merge` を `--squash` にする。
+- 手元のブランチと worktree は残る。作業データを削除するときに、あわせて削除する。
+
+0 以外で終わったら、再実行やブランチの削除の前に、PR の状態を確かめる。
+
+```bash
+gh pr view <PR の番号> -R <owner>/<repo> --json state -q .state
+```
+
+- `MERGED` なら、マージは済んでいる。`git ls-remote --heads origin <ブランチ>` で remote の head ブランチを確かめる。残っていれば、
+  `gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<ブランチ>` で削除する。
+- `OPEN` なら、マージされていない。ブランチを削除しない。マージの前に削除すると、PR が閉じる。出力の原因を直してから、マージし直す。
 
 ## gh pr が GraphQL の上限で失敗したとき
 
