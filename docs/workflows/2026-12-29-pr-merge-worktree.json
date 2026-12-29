@@ -1,0 +1,126 @@
+{
+  "id": "2026-12-29-pr-merge-worktree",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/161",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "minor": true,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": false,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "マージのコマンドの指示を、作業用の worktree から実行しても成否が終了コードで分かる形に直す。全体の CLAUDE.md は `gh pr merge --delete-branch` を指示している。既定のブランチを別の worktree が使っていると、gh はマージのあとの手元の切り替えで失敗し、終了コード 1 で終わり、remote の head ブランチが残ることがある(Issue の本文と再発の記録)。gh 2.96.0 の pkg/cmd/pr/merge/merge.go では、-R(--repo)を付けると CanDeleteLocalBranch が false になり、手元の切り替えと削除を飛ばして、remote のブランチを削除する。-R には PR の番号か URL の引数が要る。提案の再発の記録にも、-R を付けた実行は失敗しなかったという観測が 2 件ある。直すのは指示の文だけで、minor の「既にある文書だけを直す」に当たる。issue-session はスクリプトだが、変えるのはセッションに渡す指示文の中のコマンドの表記だけで、処理は変わらない。bug=false は、原因を gh のソースと再発の記録で特定済みで、直すのが指示の文だけのためである。installed=false は、~/.claude と ~/bin/issue-session が ~/.dotfiles への symlink で、git pull のほかに導入の手順がないためである。"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#161 は起票済みで、auto-run で起動された。Project「All Work」に載っていることを確かめた。委譲表と組んだ列をコメントする"
+    },
+    {
+      "part": "doc-change",
+      "why": "3 つの文書を直す。(1) config/claude/.claude/CLAUDE.md の「main への取り込みは PR 経由」のマージの行を、`gh pr merge <番号> -R <owner>/<repo> --merge --delete-branch` にし、-R を付ける理由を 1 文で書く。(2) guides/pr-ci.md に「マージのコマンド」の節を足す。-R を付ける理由、マージコミットを禁じたリポジトリでは --squash にすること、終了コードが 0 でないときは PR の state が MERGED かを確かめてから remote のブランチを削除すること(マージの前に削除すると PR が閉じる)、手元のブランチと worktree は残るので終了処理で削除することを書く。CLAUDE.md のマージの行に、マージコミットを禁じたリポジトリでは --squash にすることと、0 以外で終わったときにガイドを読むことを書く。ガイドの題と冒頭の読む条件も、新しい節に合わせて直す。(3) config/issue-session/issue-session の指示文のコマンドを同じ形にする。github-tickets の gh-commands.md は REST への置き換え表で、左の列は置き換える対象の名前なので変えない。issue-session は、bash -n・ShellCheck・write_prompt の出力で確かめる。保護されたファイルは tools.Edit を、値をすべて書いたスクリプトで呼ぶ。直した文を gh のソースと照合し、ja-review(言葉・文体)にかける"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。PR の前に research-history の「セッションの終わりに記録する」で判断を判定し、書くものがあれば同じ PR に入れる。PR の本文に Closes tapoh22334/dotfiles#161、確認の結果、compose.py notice の出力を書く。公開のリポジトリのため、非公開のリポジトリの名前と内容を、PR の本文・コミットメッセージ・この PR のファイルに書かない。本文は ja-review と stamp のあとで渡す。CI を gh-ci-wait で待つ。完了の条件を満たしたら、この worktree の中から、直した形のコマンド(-R 付き)でマージする。これを実地の確認とし、終了コードが 0、PR が MERGED、remote の issue/161 が消えたことを確かめる。master へのマージはリリースやデプロイを起動しない。そのあと ~/.dotfiles で git pull --ff-only を実行し(前進だけで戻せる操作であり、取り込まないとどのセッションにも届かないため)、新しい文が ~/.claude から読めることを確かめる(~/.dotfiles の未コミットの変更には触らず、拒否されたら止めて報告する)"
+    },
+    {
+      "part": "safe-close",
+      "why": "-R のない同じコマンドの指示がほかのリポジトリに残ることを、#161 のコメントか Issue に書く。#161 に結果と判断と PR の URL をコメントし(ja-review と stamp のあと)、auto-run・auto-running のラベルを外す。台帳のファイルを消し、提案箱の振り返りをして、Tower で完了にする。worktree は削除しない(issue-session gc が削除する)"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "worktree で作業しているときのマージの手順を書く(PR の状態で成否を確かめ、残った remote のブランチを削除する)。API でマージする方法もある",
+      "origin": "owner",
+      "commitment": "tentative",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/161 の「直し方の案」(案の了承のため仮決め)。列では、失敗を起こさない -R を主にし、状態の確認は 0 以外で終わったときの手順にする"
+    },
+    {
+      "text": "範囲は PR のマージまで。リリース・配布はしない",
+      "origin": "owner",
+      "commitment": "firm",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/161 の「完了とする範囲」"
+    },
+    {
+      "text": "マージの方式は --merge を既定とし、マージコミットを禁じたリポジトリでは --squash にする",
+      "origin": "session",
+      "source": "doc-change の段。対話でない実行では方式の指定が必須である(gh 2.96.0 の merge.go)。提案箱の記録のコマンドも多くが --merge である"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "--merge を既定にする判断が premises になく、--squash の例外を CLAUDE.md の行からもたどれるとよい",
+            "severity": "note",
+            "resolution": "premises に足し、CLAUDE.md の行に書く"
+          },
+          {
+            "claim": "「マージの前に読む」の列挙に、マージのあとの条件を足すと矛盾する。ガイドの題と冒頭も直す",
+            "severity": "note",
+            "resolution": "別の文にし、題と冒頭も直すと why に書いた"
+          },
+          {
+            "claim": "-R のない同じ指示がほかのリポジトリに残る",
+            "severity": "note",
+            "resolution": "safe-close の why に、残ることを記録すると書いた"
+          },
+          {
+            "claim": "~/.dotfiles への取り込みを範囲の内とする理由がない",
+            "severity": "note",
+            "resolution": "ship の why に理由を書いた"
+          },
+          {
+            "claim": "issue-session の変更を確かめる手順がない",
+            "severity": "note",
+            "resolution": "doc-change の why に書いた"
+          },
+          {
+            "claim": "remote のブランチを削除しない、は言い切りすぎである",
+            "severity": "note",
+            "resolution": "summary を直し、文書にも「残ることがある」と書く"
+          },
+          {
+            "claim": "bug=false の理由がない",
+            "severity": "note",
+            "resolution": "summary に書いた"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "at_pass": {
+      "at": "2026-12-29T09:55:23+09:00",
+      "head": "404d5ecb78772c7e96924ff836d8ed8ef155e66b",
+      "base": "origin/master",
+      "changed": []
+    }
+  }
+}
