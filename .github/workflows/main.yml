@@ -108,6 +108,9 @@ jobs:
       # 秘密の値の検査を省くコマンドと、値を表示するコマンドを止めるフックの回帰テスト
       - name: secret-guard.py の回帰テスト
         run: bash config/claude/.claude/hooks/tests/test_secret_guard.sh
+      # モデルの指定がないサブエージェントの起動を差し戻すフックの回帰テスト
+      - name: subagent-model-gate.py の回帰テスト
+        run: python3 config/claude/.claude/hooks/tests/test_subagent_model_gate.py
       # 全体の git のフックと導入のスクリプトの回帰テスト。gitleaks がない環境では、代わりのスクリプトで分岐を確かめる
       - name: 全体のフックの回帰テスト
         run: bash scripts/tests/test_global_hooks.sh

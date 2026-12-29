@@ -802,7 +802,9 @@ class SettingsTest(Base):
             {"type": "command", "timeout": 10, "command":
              'if [ -f "$HOME/.claude/hooks/secret-guard.py" ]; then python3 "$HOME/.claude/hooks/secret-guard.py"; fi'},
             {"type": "command", "timeout": 30, "command":
-             'if [ -f "$HOME/.claude/hooks/skill-rules-gate.py" ]; then python3 "$HOME/.claude/hooks/skill-rules-gate.py"; fi'}]}])
+             'if [ -f "$HOME/.claude/hooks/skill-rules-gate.py" ]; then python3 "$HOME/.claude/hooks/skill-rules-gate.py"; fi'}]},
+            {"matcher": "Agent|Task", "hooks": [{"type": "command", "timeout": 10, "command":
+             'if [ -f "$HOME/.claude/hooks/subagent-model-gate.py" ]; then python3 "$HOME/.claude/hooks/subagent-model-gate.py"; fi'}]}])
         self.assertEqual(cfg["SessionEnd"], [{"matcher": "", "hooks": [
             {"type": "command", "command": "$HOME/.claude/hooks/archive-transcripts.sh", "timeout": 10}]}])
         self.assertEqual(len(cfg["Notification"]), 1)
