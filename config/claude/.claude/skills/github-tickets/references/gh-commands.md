@@ -251,7 +251,7 @@ ver=$(gh --version | head -1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
 | `gh project item-list` | `gh api --paginate 'users/OWNER/projectsV2/N/items?per_page=100&q=repo:O/R'` (match `content.repository_url` and `content.number`) |
 | `gh pr create` | `gh api -X POST repos/O/R/pulls -f title=… -f head=BRANCH -f base=main -F body=@body.md` |
 | `gh pr checks --watch` | `gh-ci-wait PR` (REST, 60 s or longer between reads; see the global CLAUDE.md) |
-| `gh pr merge --delete-branch` | `gh api -X PUT repos/O/R/pulls/N/merge -f merge_method=merge`, then `gh api -X DELETE repos/O/R/git/refs/heads/BRANCH` |
+| `gh pr merge --delete-branch` | `gh api -X PUT repos/O/R/pulls/N/merge -f merge_method=merge`; once the response says `"merged": true`, run `gh api -X DELETE repos/O/R/git/refs/heads/BRANCH` as a separate command (deleting the branch of an unmerged PR closes the PR) |
 
 ## Batch creation script
 
