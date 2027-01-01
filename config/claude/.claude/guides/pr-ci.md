@@ -91,5 +91,6 @@ gh pr view <PR の番号> -R <owner>/<repo> --json state -q .state
 
 - PR の作成:`gh api repos/<owner>/<repo>/pulls -f title=<題> -f head=<ブランチ> -f base=<取り込む先のブランチ> -F body=@<ファイル>`
 - Issue と PR へのコメント:`gh api repos/<owner>/<repo>/issues/<n>/comments -F body=@<ファイル>`
-- マージ:`gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge` のあと、
-  `gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<ブランチ>` を実行する。
+- マージ:`gh api -X PUT repos/<owner>/<repo>/pulls/<n>/merge` を実行し、応答の `merged` が `true` であることを
+  確かめる。その後、別のコマンドで `gh api -X DELETE repos/<owner>/<repo>/git/refs/heads/<ブランチ>` を実行する。
+  1 つのコマンドにまとめない。マージがコンフリクトなどで失敗しても削除が実行されると、PR が閉じる。
