@@ -56,5 +56,50 @@ check "--sha waits for the pushed commit" 0 "0000000: 1 checks, 1 pending" \
 check "a dropped connection is retried" 0 "did not answer \(1/3\)" \
   "{\"down_first\":1,\"polls\":[{\"runs\":[$OK]}]}"
 
+# Zero checks: say why, and stop at once when waiting cannot help (dotfiles#172)
+NONE='"trees":{"abcdef1234":[],"main":[]}'
+check "no workflow files ends at once" 3 "no workflow files" "{$NONE,\"polls\":[{\"runs\":[]}]}" --timeout 30
+check "checks without workflow files are still waited for" 0 "✓ build" \
+  "{$NONE,\"polls\":[{\"runs\":[$RUN]},{\"runs\":[$OK]}]}"
+check "a merged PR without workflow files ends at once" 3 "no workflow files" \
+  "{\"state\":\"closed\",\"merged_at\":\"2027-01-01T00:00:00Z\",$NONE,\"polls\":[{\"runs\":[]}]}" --timeout 30
+check "a workflow only on the head waits" 3 "after 600s" '{"trees":{"main":[]},"polls":[{"runs":[]}]}'
+check "a workflow only on the base waits" 3 "after 600s" '{"trees":{"abcdef1234":[]},"polls":[{"runs":[]}]}'
+check "a truncated file list waits" 3 "after 600s" \
+  '{"trees":{"abcdef1234":"truncated","main":[]},"polls":[{"runs":[]}]}'
+check "an unreadable file list waits" 0 "✓ build" \
+  "{\"trees\":{\"abcdef1234\":404,\"main\":502},\"polls\":[{\"runs\":[]},{\"runs\":[]},{\"runs\":[]},{\"runs\":[]},{\"runs\":[]},{\"runs\":[$OK]}]}"
+check "--sha does not judge an older head" 0 "✓ build" \
+  "{\"trees\":{\"0000000aaa\":[],\"main\":[]},\"shas\":[\"0000000aaa\",\"abcdef1234\"],\"polls\":[{\"runs\":[]},{\"runs\":[$OK]}]}" --sha abcdef1
+check "the file list is read once per commit" 3 "after 600s" '{"polls":[{"runs":[]}]}'
+if [ "$(wc -l <"$FAKE_CI.trees" 2>/dev/null || echo 0)" -le 2 ]; then echo "ok   at most two tree reads"; PASS=$((PASS+1))
+else echo "FAIL tree reads: $(wc -l <"$FAKE_CI.trees")"; FAILED=$((FAILED+1)); fi
+check "a conflict ends without the grace" 3 "conflict" \
+  '{"merge_states":["dirty"],"polls":[{"runs":[]}]}' --timeout 90
+check "one dirty read is not enough" 0 "✓ build" \
+  "{\"merge_states\":[\"dirty\",\"clean\"],\"polls\":[{\"runs\":[]},{\"runs\":[]},{\"runs\":[$OK]}]}"
+check "a conflict that comes and goes is not two in a row" 0 "✓ build" \
+  "{\"merge_states\":[\"dirty\",\"clean\",\"dirty\",\"clean\"],\"polls\":[{\"runs\":[]},{\"runs\":[]},{\"runs\":[]},{\"runs\":[$OK]}]}"
+check "conflicts on two commits are not added up" 0 "✓ build" \
+  "{\"merge_states\":[\"dirty\"],\"shas\":[\"0000000aaa\",\"abcdef1234\"],\"polls\":[{\"runs\":[]},{\"runs\":[]},{\"runs\":[$OK]}]}"
+check "a rate limit on the file list is a rate limit" 75 "rate limit" \
+  '{"trees":{"abcdef1234":403},"polls":[{"runs":[]}]}'
+check "checks on a conflicting PR are waited for" 0 "✓ build" \
+  "{\"merge_states\":[\"dirty\"],\"polls\":[{\"runs\":[$RUN]},{\"runs\":[$RUN]},{\"runs\":[$RUN]},{\"runs\":[$OK]}]}"
+
+QUEUED='{"name":"gitleaks","status":"queued","conclusion":null}'
+check "a timeout names the unfinished checks" 124 "· build \(in_progress\)" \
+  "{\"polls\":[{\"runs\":[$RUN,$QUEUED]}]}" --timeout 120
+check "a timeout with everything queued points at the runner" 124 "· gitleaks \(queued\)" \
+  "{\"polls\":[{\"runs\":[$OK,$QUEUED]}]}" --timeout 120
+check "... and says so" 124 "waiting for a runner" "{\"polls\":[{\"runs\":[$OK,$QUEUED]}]}" --timeout 120
+check "a running check among the unfinished" 124 "· gitleaks \(queued\)" \
+  "{\"polls\":[{\"runs\":[$RUN,$QUEUED]}]}" --timeout 120
+rm -f "$FAKE_CI.n"; out="$("$WAIT" -R o/r 7 --timeout 120 2>&1)"
+if grep -q "waiting for a runner" <<<"$out"; then echo "FAIL ... is not called a runner wait"; FAILED=$((FAILED+1))
+else echo "ok   ... is not called a runner wait"; PASS=$((PASS+1)); fi
+check "a pending commit status is named too" 124 "· ci/legacy \(pending\)" \
+  '{"polls":[{"runs":[],"statuses":[{"context":"ci/legacy","state":"pending"}]}]}' --timeout 120
+
 echo; echo "$PASS passed, $FAILED failed"
 [ "$FAILED" -eq 0 ]

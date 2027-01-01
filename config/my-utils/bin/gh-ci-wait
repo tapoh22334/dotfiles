@@ -19,12 +19,20 @@ waits until the PR's head is that commit; and when one workflow finishes
 before another has registered its checks, the result counts only after the
 same set of checks is seen on two reads in a row.
 
+With zero checks it looks for a reason that waiting cannot change, and stops
+early with exit 3 (dotfiles#172): neither the PR's commit nor the base branch
+has a file in .github/workflows, or the PR has a conflict (seen on two reads
+in a row, since a push-triggered workflow may still register). Checks that an
+outside app adds later to a repository without workflows are not waited for.
+If the files cannot be listed, it waits as before. At --timeout it names the
+checks that did not finish and their states.
+
 Exit codes:
   0    every check passed (at least one check)
   1    a check failed, was cancelled, or timed out
   2    usage error, the PR is closed or not found, or GitHub did not answer
-  3    no checks appeared within --no-checks-grace (paths filters, a conflict
-       that keeps workflows from starting, or CI not set up)
+  3    no checks: no workflow files, a conflict that keeps workflows from
+       starting, or none appeared within --no-checks-grace (e.g. paths filters)
   75   a rate limit that does not lift before --timeout
   124  --timeout passed while checks were still pending
 """
@@ -35,6 +43,7 @@ import re
 import subprocess
 import sys
 import time
+from urllib.parse import quote
 
 MIN_INTERVAL = 60
 PASSED_RUN = {"success", "neutral", "skipped"}
@@ -89,12 +98,24 @@ def repo_from_git():
     return m.group(1) if m else None
 
 
+def has_workflow_files(repo, refs):
+    """True or False, or None when a list was cut short and so proves nothing."""
+    answer = False
+    for ref in refs:
+        tree = api(f"repos/{repo}/git/trees/{quote(ref, safe='')}?recursive=1")
+        if any(t["path"].startswith(".github/workflows/") for t in tree["tree"]):
+            return True
+        if tree.get("truncated"):
+            answer = None
+    return answer
+
+
 def snapshot(repo, pr):
-    """(state, sha, checks) where checks is a list of (name, done, passed)."""
+    """(state, pull, checks) where checks is a list of (name, done, passed, conclusion or status)."""
     pull = api(f"repos/{repo}/pulls/{pr}")
     sha = pull["head"]["sha"]
     if pull["state"] != "open" and not pull.get("merged_at"):
-        return "closed", sha, []
+        return "closed", pull, []
     state = "merged" if pull.get("merged_at") else "open"
     checks = []
     page = 1
@@ -102,14 +123,15 @@ def snapshot(repo, pr):
         runs = api(f"repos/{repo}/commits/{sha}/check-runs?per_page=100&page={page}")
         for r in runs.get("check_runs", []):
             done = r["status"] == "completed"
-            checks.append((r["name"], done, done and r.get("conclusion") in PASSED_RUN, r.get("conclusion")))
+            checks.append((r["name"], done, done and r.get("conclusion") in PASSED_RUN,
+                           r.get("conclusion") if done else r["status"]))
         if len(runs.get("check_runs", [])) < 100:
             break
         page += 1
     for s in api(f"repos/{repo}/commits/{sha}/status?per_page=100").get("statuses", []):
         done = s["state"] != "pending"
         checks.append((s["context"], done, s["state"] == "success", s["state"]))
-    return state, sha, checks
+    return state, pull, checks
 
 
 def main():
@@ -137,10 +159,18 @@ def main():
     last = None
     seen = None
     transient = 0
+    workflows = {}  # head sha -> has_workflow_files(), once it is known
+    conflict = None  # head sha that had no checks and a conflict on the last read
     while True:
         elapsed = clock() - start
         try:
-            state, sha, checks = snapshot(repo, pr)
+            state, pull, checks = snapshot(repo, pr)
+            sha = pull["head"]["sha"]
+            if state != "closed" and not checks and sha not in workflows and (not a.sha or sha.startswith(a.sha)):
+                try:
+                    workflows[sha] = has_workflow_files(repo, [sha, pull["base"]["ref"]])
+                except (Transient, RuntimeError):
+                    pass  # unknown: keep waiting, and ask again on the next read
             transient = 0
         except RateLimited as e:
             if elapsed + e.wait > a.timeout:
@@ -165,7 +195,7 @@ def main():
             return 2
         if a.sha and not sha.startswith(a.sha):
             # The PR still names an older commit; its checks say nothing about this one.
-            checks = [("head is " + sha[:7] + ", waiting for " + a.sha[:7], False, False, None)]
+            checks = [("head is " + sha[:7] + ", waiting for " + a.sha[:7], False, False, "old head")]
         pending = [c for c in checks if not c[1]]
         failed = [c for c in checks if c[1] and not c[2]]
         line = f"{sha[:7]}: {len(checks)} checks, {len(pending)} pending, {len(failed)} failed"
@@ -182,12 +212,29 @@ def main():
             seen = now
         else:
             seen = None
+        if not checks and workflows.get(sha) is False:
+            print(f"✗ no checks on {sha[:7]}, and no workflow files (.github/workflows) on it or on "
+                  f"{pull['base']['ref']}, so no workflow will start. Not done: see whether an outside app adds checks, and "
+                  "run the tests by hand before merging",
+                  file=sys.stderr)
+            return 3
+        dirty = not checks and state == "open" and pull.get("mergeable_state") == "dirty"
+        if dirty and conflict == sha:
+            print(f"✗ no checks on {sha[:7]}: the PR has a conflict with {pull['base']['ref']}, which keeps CI "
+                  "from starting. Not done: resolve the conflict and push", file=sys.stderr)
+            return 3
+        conflict = sha if dirty else None
         if not checks and elapsed >= a.no_checks_grace:
             print(f"✗ no checks on {sha[:7]} after {a.no_checks_grace}s. Not done: find out why "
                   "(paths filters, a conflict, no CI) before merging", file=sys.stderr)
             return 3
         if elapsed + interval > a.timeout:
             print(f"✗ timed out after {a.timeout}s with {len(pending)} checks pending. Not done", file=sys.stderr)
+            for name, _, _, status in pending:
+                print(f"  · {name} ({status})", file=sys.stderr)
+            if pending and all(c[3] == "queued" for c in pending):
+                print("  every unfinished check is still queued: waiting for a runner to pick it up "
+                      "(busy or offline?)", file=sys.stderr)
             return 124
         nap(interval)
 

@@ -4,6 +4,9 @@
 $FAKE_CI is a JSON scenario: {"state": "open", "polls": [{"runs": [...], "statuses": [...]}, ...],
 "rate_limit_first": N}. Each read of the pull request moves to the next poll (the last one
 repeats). A run is {"name", "status", "conclusion"}; a status is {"context", "state"}.
+"merge_states" gives the PR's mergeable_state per read (default "clean"). "trees" maps a ref (the
+head's SHA or the base branch "main") to its workflow files, "truncated", or an HTTP status to
+fail with; a ref left out has one workflow. Every tree read is appended to $FAKE_CI.trees.
 """
 import json
 import os
@@ -38,7 +41,20 @@ if "/pulls/" in path:
         reply(403, {"message": "API rate limit exceeded"},
               {"X-Ratelimit-Remaining": "0", "X-Ratelimit-Reset": str(int(time.time()) + 30)})
     shas = sc.get("shas", ["abcdef1234"])
-    reply(200, {"state": sc.get("state", "open"), "merged_at": None, "head": {"sha": shas[min(n, len(shas)) - 1]}})
+    states = sc.get("merge_states", ["clean"])
+    reply(200, {"state": sc.get("state", "open"), "merged_at": sc.get("merged_at"), "head": {"sha": shas[min(n, len(shas)) - 1]},
+                "base": {"ref": "main"}, "mergeable_state": states[min(n, len(states)) - 1]})
+if "/git/trees/" in path:
+    ref = path.split("/git/trees/")[1]
+    open(os.environ["FAKE_CI"] + ".trees", "a").write(ref + NL)
+    files = sc.get("trees", {}).get(ref, [".github/workflows/ci.yml"])
+    if isinstance(files, int):
+        # 403 stands for a rate limit that lifts in two hours
+        reply(files, {"message": "API rate limit exceeded" if files == 403 else "no"},
+              {"X-Ratelimit-Remaining": "0", "X-Ratelimit-Reset": str(int(time.time()) + 7200)} if files == 403 else None)
+    cut = files == "truncated"
+    reply(200, {"truncated": cut, "tree": [{"path": "README.md"}, {"path": ".github/workflows"}]
+                + [{"path": f} for f in ([] if cut else files)]})
 poll = sc["polls"][min(max(n - 1, 0), len(sc["polls"]) - 1)]
 if "/check-runs" in path:
     reply(200, {"check_runs": poll.get("runs", [])})
