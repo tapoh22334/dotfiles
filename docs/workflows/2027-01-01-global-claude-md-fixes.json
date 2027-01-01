@@ -1,0 +1,106 @@
+{
+  "id": "2027-01-01-global-claude-md-fixes",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/197",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "minor": true,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": false,
+      "bug": false,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "全体の CLAUDE.md の記述を、フックとほかの規則に合わせて直す。対象は、Issue の本文の 5 点と、あとのコメントで足された 2 点(zsh の変数の分割と修飾、auto-mode-scripts.md の rm の書き方)である。2 点目の「最初のコミットに」は、2026-12-23 のコミット b874094 で「最初の PR で」に直っているため、確かめるだけにする。直すのは既にある文書だけで、minor の「既にある文書だけを直す」に当たる。installed=false は、~/.claude/CLAUDE.md と guides が ~/.dotfiles への symlink で、git pull のほかに導入の手順がないためである。"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#197 は起票済みで、auto-run で起動された。Project「All Work」に載っていることを確かめる。委譲表と組んだ列をコメントする"
+    },
+    {
+      "part": "doc-change",
+      "why": "config/claude/.claude/CLAUDE.md を直す。足す行の合計は 10 行以内にする。書き換えた行は数えず、新しく増える行を数える。(1) 番号と URL の例を、返答の形と GitHub の本文の形で 2 つ並べる。番号のない URL でも、直後に日本語が続くとフックに止められることを含める。(3) ほかのセッションや常駐のサービスも使う checkout ではブランチを切り替えず、worktree を作ると足す。(4) コミットをまとめるときは git reset --soft \"$(git merge-base HEAD origin/main)\" を使うと足す(既定のブランチが main でないリポジトリでは読み替える)。(5) REST でマージするときは、merged が true であることを確かめてから、別のコマンドでブランチを削除すると足す。手順の正本は guides/pr-ci.md の「gh pr が GraphQL の上限で失敗したとき」とし、そこと、同じ手順を書いた github-tickets の references/gh-commands.md の表も直す。(6) 「コマンドの失敗と終了は、隠れない形で確かめる」の節に、Bash のツールが zsh で実行されること、変数の分割と、変数の直後の : の扱い(引用符では防げず、\"${M}:…\" の形が要る)、bash のスクリプトのファイルに書くことを足す。zsh で実際に実行した結果で書く。(7) guides/auto-mode-scripts.md に、変数を含むパスの rm は別のコマンドに分け、絶対パスで書くと足す。(2) は現在の文を確かめる。copies.tsv の文字列を変えたら、表も直す。skill-rules スキルを読んでから直し、検査を実行する。直した文書を ja-review(言葉・文体)にかける"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。PR の前に research-history の「セッションの終わりに記録する」で判断と目録を判定し、書くものがあれば同じ PR に入れる。PR の本文に Closes tapoh22334/dotfiles#197、完了条件ごとの確認の結果、compose.py notice の出力を書く。公開のリポジトリのため、PR の本文・コミットメッセージ・この PR に入れるファイルのどれにも、非公開のリポジトリの名前と内容を新しく書かない。本文は ja-review と stamp のあとで渡す。CI を gh-ci-wait で待ち、完了の条件を満たしたら gh pr merge -R --merge --delete-branch でマージする。master へのマージはリリースやデプロイを起動しない。そのあと ~/.dotfiles で git pull --ff-only を実行し、~/.claude の CLAUDE.md とガイドから新しい文が読めることを確かめる(~/.dotfiles の未コミットの変更には触らず、拒否されたら止めて報告する)"
+    },
+    {
+      "part": "safe-close",
+      "why": "#197 に結果と判断と PR の URL をコメントし(ja-review と stamp のあと)、auto-run・auto-running のラベルを外す。台帳のファイルを消し、提案箱の振り返りをして、Tower で完了にする。worktree は削除しない(issue-session gc が削除する)"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション"
+  },
+  "loops": [],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "Issue の「直し方の案」の 5 点と、コメントの 2 点の方向で直す。CLAUDE.md に足す行は 10 行以内にする",
+      "origin": "owner",
+      "commitment": "tentative",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/197 の「直し方の案」とコメント(提案箱の解析が書いた案に、所有者が auto-run を付けて実行を頼んだ。案の了承のため仮決めにする)"
+    },
+    {
+      "text": "範囲は PR のマージと、~/.dotfiles への git pull --ff-only での取り込みと確認まで。リリース・配布はしない",
+      "origin": "owner",
+      "commitment": "firm",
+      "source": "https://github.com/tapoh22334/dotfiles/issues/197 の「完了とする範囲」"
+    },
+    {
+      "text": "REST でのマージの手順を書いた guides/pr-ci.md と gh-commands.md も直す。CLAUDE.md だけを直すと、手順の側に続けて実行する書き方が残る",
+      "origin": "session",
+      "source": "この列の doc-change"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "why は「差し引き 10 行以内」とするが、Issue は「足す行の合計は 10 行以内」である",
+            "severity": "note",
+            "resolution": "why を Issue の表現にそろえ、数え方を書いた"
+          },
+          {
+            "claim": "変数の直後の : は、二重引用符で囲むだけでは防げず、波括弧が要る",
+            "severity": "note",
+            "resolution": "why に書いた"
+          },
+          {
+            "claim": "スキルの参照文書を直す前に skill-rules スキルを読むことが、why にない",
+            "severity": "note",
+            "resolution": "why に書いた"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "at_pass": {
+      "at": "2027-01-01T10:01:03+09:00",
+      "head": "ac820436264279451f4661cab64bb73e64e8f84b",
+      "base": "origin/master",
+      "changed": []
+    }
+  }
+}
