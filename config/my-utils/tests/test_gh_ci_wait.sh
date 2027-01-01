@@ -61,6 +61,8 @@ NONE='"trees":{"abcdef1234":[],"main":[]}'
 check "no workflow files ends at once" 3 "no workflow files" "{$NONE,\"polls\":[{\"runs\":[]}]}" --timeout 30
 check "checks without workflow files are still waited for" 0 "✓ build" \
   "{$NONE,\"polls\":[{\"runs\":[$RUN]},{\"runs\":[$OK]}]}"
+check "a merged PR without workflow files ends at once" 3 "no workflow files" \
+  "{\"state\":\"closed\",\"merged_at\":\"2027-01-01T00:00:00Z\",$NONE,\"polls\":[{\"runs\":[]}]}" --timeout 30
 check "a workflow only on the head waits" 3 "after 600s" '{"trees":{"main":[]},"polls":[{"runs":[]}]}'
 check "a workflow only on the base waits" 3 "after 600s" '{"trees":{"abcdef1234":[]},"polls":[{"runs":[]}]}'
 check "a truncated file list waits" 3 "after 600s" \
@@ -76,6 +78,12 @@ check "a conflict ends without the grace" 3 "conflict" \
   '{"merge_states":["dirty"],"polls":[{"runs":[]}]}' --timeout 90
 check "one dirty read is not enough" 0 "✓ build" \
   "{\"merge_states\":[\"dirty\",\"clean\"],\"polls\":[{\"runs\":[]},{\"runs\":[]},{\"runs\":[$OK]}]}"
+check "a conflict that comes and goes is not two in a row" 0 "✓ build" \
+  "{\"merge_states\":[\"dirty\",\"clean\",\"dirty\",\"clean\"],\"polls\":[{\"runs\":[]},{\"runs\":[]},{\"runs\":[]},{\"runs\":[$OK]}]}"
+check "conflicts on two commits are not added up" 0 "✓ build" \
+  "{\"merge_states\":[\"dirty\"],\"shas\":[\"0000000aaa\",\"abcdef1234\"],\"polls\":[{\"runs\":[]},{\"runs\":[]},{\"runs\":[$OK]}]}"
+check "a rate limit on the file list is a rate limit" 75 "rate limit" \
+  '{"trees":{"abcdef1234":403},"polls":[{"runs":[]}]}'
 check "checks on a conflicting PR are waited for" 0 "✓ build" \
   "{\"merge_states\":[\"dirty\"],\"polls\":[{\"runs\":[$RUN]},{\"runs\":[$RUN]},{\"runs\":[$RUN]},{\"runs\":[$OK]}]}"
 
@@ -85,6 +93,11 @@ check "a timeout names the unfinished checks" 124 "· build \(in_progress\)" \
 check "a timeout with everything queued points at the runner" 124 "· gitleaks \(queued\)" \
   "{\"polls\":[{\"runs\":[$OK,$QUEUED]}]}" --timeout 120
 check "... and says so" 124 "waiting for a runner" "{\"polls\":[{\"runs\":[$OK,$QUEUED]}]}" --timeout 120
+check "a running check among the unfinished" 124 "· gitleaks \(queued\)" \
+  "{\"polls\":[{\"runs\":[$RUN,$QUEUED]}]}" --timeout 120
+rm -f "$FAKE_CI.n"; out="$("$WAIT" -R o/r 7 --timeout 120 2>&1)"
+if grep -q "waiting for a runner" <<<"$out"; then echo "FAIL ... is not called a runner wait"; FAILED=$((FAILED+1))
+else echo "ok   ... is not called a runner wait"; PASS=$((PASS+1)); fi
 check "a pending commit status is named too" 124 "· ci/legacy \(pending\)" \
   '{"polls":[{"runs":[],"statuses":[{"context":"ci/legacy","state":"pending"}]}]}' --timeout 120
 

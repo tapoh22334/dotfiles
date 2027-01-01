@@ -166,7 +166,7 @@ def main():
         try:
             state, pull, checks = snapshot(repo, pr)
             sha = pull["head"]["sha"]
-            if state == "open" and not checks and sha not in workflows and (not a.sha or sha.startswith(a.sha)):
+            if state != "closed" and not checks and sha not in workflows and (not a.sha or sha.startswith(a.sha)):
                 try:
                     workflows[sha] = has_workflow_files(repo, [sha, pull["base"]["ref"]])
                 except (Transient, RuntimeError):
@@ -214,7 +214,8 @@ def main():
             seen = None
         if not checks and workflows.get(sha) is False:
             print(f"✗ no checks on {sha[:7]}, and no workflow files (.github/workflows) on it or on "
-                  f"{pull['base']['ref']}, so waiting will not help. Not done: run the tests by hand before merging",
+                  f"{pull['base']['ref']}, so no workflow will start. Not done: see whether an outside app adds checks, and "
+                  "run the tests by hand before merging",
                   file=sys.stderr)
             return 3
         dirty = not checks and state == "open" and pull.get("mergeable_state") == "dirty"

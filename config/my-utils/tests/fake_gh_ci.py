@@ -42,14 +42,16 @@ if "/pulls/" in path:
               {"X-Ratelimit-Remaining": "0", "X-Ratelimit-Reset": str(int(time.time()) + 30)})
     shas = sc.get("shas", ["abcdef1234"])
     states = sc.get("merge_states", ["clean"])
-    reply(200, {"state": sc.get("state", "open"), "merged_at": None, "head": {"sha": shas[min(n, len(shas)) - 1]},
+    reply(200, {"state": sc.get("state", "open"), "merged_at": sc.get("merged_at"), "head": {"sha": shas[min(n, len(shas)) - 1]},
                 "base": {"ref": "main"}, "mergeable_state": states[min(n, len(states)) - 1]})
 if "/git/trees/" in path:
     ref = path.split("/git/trees/")[1]
     open(os.environ["FAKE_CI"] + ".trees", "a").write(ref + NL)
     files = sc.get("trees", {}).get(ref, [".github/workflows/ci.yml"])
     if isinstance(files, int):
-        reply(files, {"message": "no"})
+        # 403 stands for a rate limit that lifts in two hours
+        reply(files, {"message": "API rate limit exceeded" if files == 403 else "no"},
+              {"X-Ratelimit-Remaining": "0", "X-Ratelimit-Reset": str(int(time.time()) + 7200)} if files == 403 else None)
     cut = files == "truncated"
     reply(200, {"truncated": cut, "tree": [{"path": "README.md"}, {"path": ".github/workflows"}]
                 + [{"path": f} for f in ([] if cut else files)]})
