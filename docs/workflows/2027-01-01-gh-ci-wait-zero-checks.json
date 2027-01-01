@@ -1,0 +1,157 @@
+{
+  "id": "2027-01-01-gh-ci-wait-zero-checks",
+  "issue": "https://github.com/tapoh22334/dotfiles/issues/172",
+  "target_repo": "tapoh22334/dotfiles",
+  "case": {
+    "kind": "fix",
+    "traits": {
+      "heavy": false,
+      "minor": false,
+      "ui": false,
+      "presented": false,
+      "new_system": false,
+      "new_repo": false,
+      "nfr_critical": false,
+      "tech_unknowns": false,
+      "observed_metrics": false,
+      "installed": true,
+      "bug": true,
+      "autonomous": false,
+      "learn": false,
+      "motivate": false,
+      "feel": false
+    },
+    "summary": "gh-ci-wait が、始まらないチェックを理由を示さずに待ち続ける不具合を直す。対象は 3 つである。(1) ワークフローのファイルがないリポジトリの PR で、0 件のまま既定の 600 秒を待つ。(2) 競合で CI が起動しない PR で、0 件のまま待つ。(3) 時間切れのときに、終わっていないチェックの名前と状態を出力しない。触る本番ファイルは config/my-utils/bin/gh-ci-wait の 1 つである。終了コードの意味(3 は 0 件、124 は時間切れ)と引数は変えず、新しいコマンドも画面も増えないため heavy=false である。起きたことと根拠が Issue と提案にあるため bug=true、~/.dotfiles に取り込むまで届かないため installed=true である"
+  },
+  "inputs": [],
+  "input_refs": {},
+  "research_nodes": [],
+  "history_dir": "research/history",
+  "stages": [
+    {
+      "part": "tickets",
+      "why": "#172 は起票済みで、Project に載っている。既存の Issue を使い、委譲表と組んだ列をコメントに書く。PR の Closes で閉じる"
+    },
+    {
+      "part": "systematic-debugging",
+      "why": "原因をコードと偽の gh で再現して確かめる。0 件のときに経過時間しか見ないこと、mergeable_state を読まないこと、snapshot がチェックの状態(queued・in_progress)を捨てていることの 3 つである。Git の木の API の応答の形(truncated、ファイルがないとき)を、実在のリポジトリを読んで確かめる。原因を #172 のコメントに書く"
+    },
+    {
+      "part": "tdd-change",
+      "why": "config/my-utils/tests/test_gh_ci_wait.sh と fake_gh_ci.py に件を先に足し、直す前に失敗することを確かめる。件は次のとおりである。(a) head と取り込む先の両方にワークフローのファイルがなければ、待たずに終了コード 3 で終わり、理由を出力する。(b) どちらか片方にあれば、これまでどおり待つ。(c) 一覧が途中で切れた(truncated)ときと、一覧を読めなかったときも、これまでどおり待つ。(d) --sha の commit がまだ head でない間は判定しない。(e) 0 件で mergeable_state が dirty なら、競合のため CI が起動していないと出力して終了コード 3 で終わる。push で起動するワークフローの登録が遅れることがあるため、続けて 2 回読んで確かめる。(f) チェックが 1 件でもあれば、dirty でも待つ。(g) 時間切れのときに、終わっていないチェックの名前と状態を出力する。すべて queued なら、ランナーの待ちであることを示す。ワークフローの有無は、1 回の実行で head の commit ごとに 1 度だけ調べ、REST の呼び出しを増やさない。判定の方法は guides/pr-ci.md の「ワークフローのファイルの確かめ方」に合わせる。スクリプトの説明と、guides/pr-ci.md の終了コードの説明も直す"
+    },
+    {
+      "part": "code-review",
+      "why": "チェックがあるのに早く終わる経路、0 を誤って返す経路、API の上限や 5xx での扱い、既存の呼び出し元(終了コード 3 の意味に依存するスクリプト)への影響の観点でレビューする。サブエージェントは model: opus にする"
+    },
+    {
+      "part": "ship",
+      "why": "ワークフローのファイルも同じ PR に入れる。PR の前に research-history の判定をし、書くものがあれば同じ PR に入れる。日本語の文書と PR の本文を ja-review にかける。公開のリポジトリのため、非公開のリポジトリの名前と内容を新しく書かない。Closes tapoh22334/dotfiles#172 と compose.py notice の出力を本文に書く。CI を gh-ci-wait で待ち、完了の条件を満たしたらマージする。master へのマージはリリースやデプロイを起動しない"
+    },
+    {
+      "part": "deploy",
+      "why": "~/.dotfiles で git pull --ff-only を実行する。コミットしていない settings.json の変更に触る差分がないかを先に確かめ、妨げになるなら取り込まずに報告する。取り込んだあと、ワークフローのないリポジトリの実在の PR に gh-ci-wait を実行し、すぐに終了コード 3 で終わることを確かめる(読むだけで、PR は変えない)"
+    },
+    {
+      "part": "safe-close",
+      "why": "#172 に結果・判断・PR の URL をコメントし、auto-run と auto-running のラベルを外す。台帳のファイルを消し、提案箱の振り返りをして、Tower で完了にする。worktree は削除しない(issue-session gc が削除する)"
+    }
+  ],
+  "skipped": [],
+  "owner": {
+    "held_by": "組んだセッション",
+    "note": "上限に達したら、続ける・打ち切る・委ねるを決めて owner_decisions に書く(vf-compose の「工程の責任者」)"
+  },
+  "loops": [
+    {
+      "name": "systematic-debugging",
+      "parts": [
+        "systematic-debugging"
+      ],
+      "what": "原因の仮説を立てて確かめることを繰り返す",
+      "max": 3,
+      "count": 0
+    },
+    {
+      "name": "code-review",
+      "parts": [
+        "code-review"
+      ],
+      "what": "PR の前のレビューと修正を繰り返す",
+      "max": 2,
+      "count": 0
+    }
+  ],
+  "owner_decisions": [],
+  "premises": [
+    {
+      "text": "完了とする範囲は、修正の PR のマージまで。リリース・配布はしない",
+      "origin": "owner",
+      "commitment": "firm",
+      "source": "#172 の本文の「完了とする範囲」"
+    },
+    {
+      "text": "マージのあと、手元の ~/.dotfiles に取り込み、ワークフローのないリポジトリの PR ですぐに終わることを確かめる",
+      "origin": "session",
+      "source": "#172 の提案箱の解析のコメント"
+    },
+    {
+      "text": "競合のときは「競合のため CI が起動していない」と出力し、終了コード 3 で終わる",
+      "origin": "session",
+      "source": "#172 の提案箱の棚卸しのコメント"
+    },
+    {
+      "text": "間隔の下限は 60 秒、0 件は完了としない",
+      "origin": "session",
+      "source": "research/history/ci-wait-rest-floor.md"
+    }
+  ],
+  "review": {
+    "reviewer": "adversarial",
+    "max_rounds": 3,
+    "rounds": [
+      {
+        "verdict": "pass",
+        "findings": [
+          {
+            "claim": "ワークフローがなくても外部の App がチェックを登録するリポジトリでは、登録の前に 3 を返す。1 回目にチェックがあれば (a) を適用しない件も要る",
+            "severity": "note",
+            "resolution": "出力の文とスクリプトの説明に書き、件を足す"
+          },
+          {
+            "claim": "木の API の例外をそのまま伝えると、(c) の「読めなかったときも待つ」が成り立たず、終了コード 2 になる。再試行するかも決める",
+            "severity": "note",
+            "resolution": "例外を別に扱い、次の読み取りで調べ直す。1 度だけにするのは、答えが出たときに限る"
+          },
+          {
+            "claim": "偽の gh は git/trees・base.ref・mergeable_state を知らず、既存の件の意味が変わる",
+            "severity": "note",
+            "resolution": "シナリオの既定をワークフローあり・clean にする"
+          },
+          {
+            "claim": "ci-wait-rest-floor の節点を補う節点が要るかを判定する",
+            "severity": "note",
+            "resolution": "ship で、補う判断の節点を書く"
+          },
+          {
+            "claim": "完了条件ごとの確認と、直す前に試験が失敗した結果を PR に書くことが why にない",
+            "severity": "note",
+            "resolution": "PR の本文に書く"
+          },
+          {
+            "claim": "Issue へのコメントの前の ja-review が why にない",
+            "severity": "note",
+            "resolution": "実行の時点で通す"
+          }
+        ]
+      }
+    ],
+    "verdict": "pass",
+    "at_pass": {
+      "at": "2027-01-01T10:02:02+09:00",
+      "head": "ac820436264279451f4661cab64bb73e64e8f84b",
+      "base": "origin/master",
+      "changed": []
+    }
+  }
+}
